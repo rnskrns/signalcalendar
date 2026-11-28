@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, query, where, getDoc, setDoc, increment, orderBy, limit, startAfter, onSnapshot } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDoc, doc, updateDoc, query, where, getDoc, setDoc, increment, orderBy, limit, startAfter, onSnapshot } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
@@ -8418,6 +8418,7 @@ async function loadRollingTopicsFromFirebase() {
         if (cached) {
             rollingTopics = cached;
             sortRollingTopics();
+            await loadRollingTopicEntryCounts();
             return true;
         }
         const topicSnap = await getDocs(collection(db, 'rollingTopics'));
@@ -8425,6 +8426,7 @@ async function loadRollingTopicsFromFirebase() {
         topicSnap.forEach(docSnap => freshTopics.push({ id: docSnap.id, ...docSnap.data() }));
         rollingTopics = freshTopics;
         sortRollingTopics();
+        await loadRollingTopicEntryCounts();
         writeFirestoreBootCache('rollingTopics', rollingTopics);
         saveScheduleCache();
         return true;
@@ -8432,6 +8434,40 @@ async function loadRollingTopicsFromFirebase() {
         console.error('롤링페이퍼 주제 로드 에러:', e);
         return false;
     }
+}
+
+// 목록 화면에는 글 내용이 아닌 집계 수만 가져온다.
+// 각 주제를 실제로 열기 전에는 rollingEntries 전체를 읽지 않도록 유지한다.
+async function loadRollingTopicEntryCounts() {
+    if (!rollingTopics.length) return;
+    try {
+        const counts = await Promise.all(rollingTopics.map(async topic => {
+            const entriesQuery = query(collection(db, 'rollingEntries'), where('topicId', '==', topic.id));
+            const snapshot = await getCountFromServer(entriesQuery);
+            return { id: topic.id, count: snapshot.data().count };
+        }));
+        const countByTopicId = new Map(counts.map(item => [item.id, item.count]));
+        rollingTopics.forEach(topic => {
+            topic.entryCount = countByTopicId.get(topic.id) || 0;
+        });
+        if (currentRollingTopic) {
+            const refreshedTopic = rollingTopics.find(topic => topic.id === currentRollingTopic.id);
+            if (refreshedTopic) currentRollingTopic = refreshedTopic;
+        }
+        writeFirestoreBootCache('rollingTopics', rollingTopics);
+        saveScheduleCache();
+    } catch (error) {
+        // 집계 권한/통신 오류가 있어도 기존 캐시 수 또는 0으로 목록은 계속 표시한다.
+        console.error('롤링페이퍼 작성 수 집계 실패:', error);
+    }
+}
+
+function adjustRollingTopicEntryCount(topicId, amount) {
+    const topic = rollingTopics.find(item => item.id === topicId);
+    if (!topic) return;
+    topic.entryCount = Math.max(0, Number(topic.entryCount || 0) + amount);
+    if (currentRollingTopic?.id === topicId) currentRollingTopic = topic;
+    writeFirestoreBootCache('rollingTopics', rollingTopics);
 }
 
 // 업보관리 데이터는 로컬(세션 캐시)에 저장하지 않고, 호출될 때마다 Firebase에서 즉시 최신 데이터를 가져온다.
@@ -11608,7 +11644,10 @@ function renderRollingPaper() {
                     </div>
                     ` : ''}
                     <div class="rolling-topic-title text-[24px] font-bold text-[#5D4037] mb-4 font-paperozi line-clamp-2">${badgeHtml}${escapeHtml(topic.title)}</div>
-                    <div class="text-gray-500 font-bold text-[17px]">${topic.date}</div>
+                    <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] font-bold text-gray-500">
+                        <span><i class="fi fi-rr-calendar mr-1 text-[#8B5CF6]"></i>${topic.date}</span>
+                        <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1" style="background:#F3E8FF;color:#6D28D9"><i class="fi fi-rr-edit"></i> 작성 ${Number(topic.entryCount || 0)}개</span>
+                    </div>
                     ${!isExpired ? `<button type="button" class="rolling-topic-copy-link" onclick="copyRollingTopicLink('${topic.id}', event)" aria-label="${escapeHtml(topic.title)} 링크 복사" title="링크 복사"><i class="fi fi-rr-link-alt"></i><span>링크 복사</span></button>` : ''}
                 </div>
             `;
@@ -11901,6 +11940,7 @@ async function saveRollingEntry() {
             const newEntry = { topicId: currentRollingTopic.id, content, nickname, imageUrl, timestamp: Date.now(), authorUid: currentUser ? currentUser.uid : null };
             const docRef = await addDoc(collection(db, 'rollingEntries'), newEntry);
             rollingEntries.unshift({ id: docRef.id, ...newEntry });
+            adjustRollingTopicEntryCount(currentRollingTopic.id, 1);
         }
         saveScheduleCache();
         closeRollingEntryModal();
@@ -11931,6 +11971,7 @@ async function deleteRollingEntry(id) {
     try {
         await deleteDoc(doc(db, 'rollingEntries', id));
         rollingEntries = rollingEntries.filter(e => e.id !== id);
+        adjustRollingTopicEntryCount(entry.topicId, -1);
         saveScheduleCache();
         render();
     } catch(e) { console.error(e); }
