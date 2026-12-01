@@ -8229,6 +8229,19 @@ async function buildSoopGroupData(group) {
     return { matched };
 }
 
+window.copyUpOverlayLink = async function(button, event) {
+    event.stopPropagation();
+    if (!isAdmin || !loggedInUser) return;
+    const url = new URL('./up-overlay.html', location.href);
+    url.hash = new URLSearchParams(button.dataset).toString();
+    try {
+        await navigator.clipboard.writeText(url.href);
+        showToast('오버레이 링크를 복사했어요.');
+    } catch {
+        prompt('OBS에 넣을 오버레이 주소', url.href);
+    }
+};
+
 function buildSoopGroupCardHtml(group, data) {
     const firstUp = group.entries[0].up;
     const titleText = firstUp.title || '(게시글 제목을 불러올 수 없습니다)';
@@ -8245,6 +8258,9 @@ function buildSoopGroupCardHtml(group, data) {
             const rankLabel = m.rank ?? '-';
             const isDanger = cutLine !== null && m.rank != null && m.rank > cutLine;
             const clickAttr = m.up ? `onclick="openSmartLink('${m.up.url}')"` : '';
+            const overlayButton = isAdmin && loggedInUser && parseSoopPostUrl(m.up?.url)?.commentNo
+                ? `<button type="button" class="shrink-0 rounded-lg p-2 hover:bg-gray-100" title="오버레이 링크 복사" aria-label="오버레이 링크 복사" data-link="${escapeHtml(m.up.url)}" data-title="${escapeHtml(m.up.title || titleText)}" data-color="${themeColors[m.up.member] || '#8B5CF6'}" data-profile="${escapeHtml(memberLoginImgMap[m.up.member] || members.find(member => member.name === m.up.member)?.img || '')}" onclick="copyUpOverlayLink(this,event)"><i class="fi fi-rr-copy-alt" aria-hidden="true"></i></button>`
+                : '';
             return `
                 <div class="flex items-center gap-2 bg-white border-2 ${isDanger ? 'border-red-500' : 'border-gray-200'} rounded-lg p-2.5 mb-2 shadow-sm ${m.up ? 'cursor-pointer hover:shadow-md transition' : ''}" ${clickAttr} ${contextAttr}>
                     <div class="w-9 flex flex-col items-center justify-center shrink-0">
@@ -8256,6 +8272,7 @@ function buildSoopGroupCardHtml(group, data) {
                         <div class="font-bold text-[#5D4037] text-[14px] truncate">${m.userNick || (m.up ? m.up.member : '') || ''}${notFoundBadge}</div>
                         <div class="text-[11.5px] text-gray-400 font-bold truncate">@${m.userId || '-'}</div>
                     </div>
+                    ${overlayButton}
                     <div class="flex items-center gap-1 text-[#5D4037] font-bold text-[13px] shrink-0">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z"/></svg>
                         ${m.likeCnt ?? 0}
