@@ -9258,10 +9258,6 @@ function buildScheduleCardHtml(sch, isMobileCard = false) {
 }
 
 function render() {
-    if (memberViewMode === 'cafe' && ['다룽', '최또', '카나시'].includes(currentPage)) {
-        renderCafeFeed(document.getElementById('mainContent'), currentPage, buildMemberTopNavigation(currentPage, 'cafe'));
-        return;
-    }
     if (currentPage !== '시그널' && signalArchiveScrollHandler) {
         window.removeEventListener('scroll', signalArchiveScrollHandler);
         signalArchiveScrollHandler = null;
@@ -9277,6 +9273,11 @@ function render() {
     document.body.classList.toggle('mobile-home-page', isMobile && currentPage === '홈');
     // Member pages now share the same visual system on desktop and mobile.
     document.body.classList.remove('mobile-member-page');
+    if (memberViewMode === 'cafe' && ['다룽', '최또', '카나시'].includes(currentPage)) {
+        const cafeContent = document.getElementById('mainContent');
+        if (cafeContent) renderCafeFeed(cafeContent, currentPage, buildMemberTopNavigation(currentPage, 'cafe'));
+        return;
+    }
     
     const mBtnContainer = document.getElementById('mobileHeaderRightBtn');
     const dBtnContainer = document.getElementById('dynamicSideBtn');
