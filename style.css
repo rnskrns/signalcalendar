@@ -3192,7 +3192,7 @@ html:not(.dark-mode) .dday-hero-card-img .dday-hero-badge {
 
 /* Personal tab: additive home header; the original monthly calendar remains below. */
 .signal-member-combined-page { padding:0 36px 72px; }
-.signal-member-top-navigation { position:relative; width:min(1500px,calc(100% - 64px)); min-height:78px; display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:20px; margin:0 auto 28px; padding:12px 14px; border:1px solid #ddd8d2; border-radius:28px; background:rgba(255,255,255,.72); color:#756d6a; box-shadow:0 12px 28px -26px rgba(61,43,38,.7); }
+.signal-member-top-navigation { position:relative; width:var(--member-panel-width,min(1500px,calc(100% - 64px))); min-height:78px; display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:20px; margin:0 auto 28px; padding:12px 14px; border:1px solid #ddd8d2; border-radius:28px; background:rgba(255,255,255,.72); color:#756d6a; box-shadow:0 12px 28px -26px rgba(61,43,38,.7); }
 .signal-member-top-navigation-main, .signal-member-top-navigation-links { display:flex; align-items:center; gap:6px; }
 .signal-member-top-navigation-main { justify-content:flex-start; margin:0 auto 0 0; }
 .signal-member-top-navigation button { height:44px; display:flex; align-items:center; justify-content:center; gap:8px; padding:0 15px; border:1px solid transparent; border-radius:999px; color:inherit; font-size:12px; font-weight:850; white-space:nowrap; transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease; }
@@ -5153,7 +5153,7 @@ html.dark-mode .signal-archive-edit-actions .is-primary { background:#d95b59; co
     --feed-ink: #28252a;
     --feed-preview: #f1eff2;
     --feed-line: #dedce1;
-    width: min(calc(100% - 24px), 1260px);
+    width: var(--member-panel-width);
     box-sizing: border-box;
     margin: 0 auto;
     padding: clamp(12px, 2vw, 24px);
@@ -5264,7 +5264,15 @@ body:has(#mainContent.signal-cafe-page) {
     overflow-x: clip;
 }
 .planner-container:has(> #mainContent.signal-cafe-page) > #sideWrapper { display: none !important; }
-#mainContent.signal-cafe-page { display: block; min-width: 0; box-sizing: border-box; }
+#mainContent.signal-cafe-page {
+    --member-panel-width: min(1500px, calc(100% - 64px));
+    display: block;
+    min-width: 0;
+    box-sizing: border-box;
+}
+@media (max-width: 1050px) {
+    #mainContent.signal-cafe-page { --member-panel-width: calc(100% - 20px); }
+}
 #mainContent.signal-cafe-page > .signal-member-top-navigation { box-sizing: border-box; }
 .signal-cafe-card-body > div { font-size: 12px; line-height: 1.5; opacity: .82; }
 .signal-cafe-card-body > strong { font-size: 15px; line-height: 1.4; }
