@@ -30,19 +30,20 @@ export function renderCafeFeed(container, member, navigation) {
     const status = section.querySelector('[role=status]');
     const cards = status.nextElementSibling;
     const more = cards.nextElementSibling;
-    for (const [id, name] of [['24','시그널 핫클립'], dedicated[member], ['70','꺼억'], ['44','AI그림']]) board.add(new Option(name,id));
+    for (const [id, name] of [dedicated[member], ['24','시그널 핫클립'], ['70','꺼억'], ['44','AI그림']]) board.add(new Option(name,id));
+    cards.className = 'signal-cafe-grid';
     let posts = [], page = 0, generation = 0;
     function paint() {
         cards.replaceChildren();
         for (const post of posts) {
             if ((heading.value && post.heading !== heading.value) || !/^\d+$/.test(post.id)) continue;
             const card = document.createElement('a');
-            card.className = 'flex items-center gap-3 rounded-xl border p-3';
+            card.className = 'signal-cafe-card';
             card.href = 'https://cafe.naver.com/ca-fe/cafes/30973382/articles/' + post.id;
             card.target = '_blank';
             card.rel = 'noopener noreferrer';
             const thumb = document.createElement('div');
-            thumb.className = 'w-24 shrink-0 text-xs';
+            thumb.className = 'signal-cafe-thumb';
             thumb.textContent = '미리보기 없음';
             if (/^https:\/\/[^/]*\.pstatic\.net\//i.test(post.thumbnail)) {
                 const img = document.createElement('img');
@@ -53,6 +54,7 @@ export function renderCafeFeed(container, member, navigation) {
                 thumb.replaceChildren(img);
             }
             const body = document.createElement('div');
+            body.className = 'signal-cafe-card-body';
             const time = typeof post.time === 'number' ? new Date(post.time).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'}) : post.time;
             for (const [tag, value] of [
                 ['div', [board.selectedOptions[0].text, post.heading].filter(Boolean).join(' · ')],
