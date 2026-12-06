@@ -5172,36 +5172,46 @@ html.dark-mode .signal-archive-edit-actions .is-primary { background:#d95b59; co
     color: inherit;
 }
 .signal-cafe-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: clamp(10px, 1.5vw, 20px);
+    display: block;
 }
 .signal-cafe-card {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 2vw, 24px);
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--feed-line);
-    border-radius: 14px;
-    background: var(--feed-surface);
+    padding: 20px 0;
     color: inherit;
 }
 .signal-cafe-card:hover, .signal-cafe-card:focus-visible {
-    border-color: var(--page-accent);
+    background: color-mix(in srgb, var(--feed-surface) 35%, transparent);
 }
 .signal-cafe-thumb {
-    aspect-ratio: 1;
+    flex: 0 0 clamp(80px, 24%, 220px);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 10px;
     display: grid;
     place-items: center;
     background: var(--feed-preview);
     font-size: 12px;
 }
 .signal-cafe-thumb img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
-.signal-cafe-card-body { display: grid; gap: 6px; padding: 12px; overflow-wrap: anywhere; }
+.signal-cafe-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; border-bottom: 1px solid var(--feed-line); }
+.signal-cafe-action {
+    padding: 7px 11px;
+    border: 1px solid var(--feed-line);
+    border-radius: 9px;
+    color: var(--feed-ink);
+    background: var(--feed-surface);
+    font-size: 13px;
+    font-weight: 700;
+}
+.signal-cafe-action:disabled { opacity: .48; }
+.signal-cafe-confirm { margin-top: 20px; }
+.signal-cafe-more { margin: 18px auto 0; display: block; }
+.signal-cafe-more[hidden] { display: none; }
+.signal-cafe-card-body { flex: 1; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
+#mainContent.signal-cafe-page { min-width: 0 !important; justify-self: stretch; }
+#mainContent.signal-cafe-page > .signal-member-top-navigation { max-width: 100%; }
 .signal-cafe-card-body > div { font-size: 12px; line-height: 1.5; opacity: .82; }
 .signal-cafe-card-body > strong { font-size: 15px; line-height: 1.4; }
-@media (max-width: 900px) {
-    .signal-cafe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 640px) {
-    .signal-cafe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
