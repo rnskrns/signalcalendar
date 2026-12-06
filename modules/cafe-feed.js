@@ -191,13 +191,23 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         status.textContent = loadingMessage;
         function showInstallLink() {
             if (token !== generation || !section.isConnected) return;
+            const notice = document.createElement('span');
+            notice.className = 'signal-cafe-install';
+            const copy = document.createElement('span');
+            copy.className = 'signal-cafe-install-copy';
+            const title = document.createElement('strong');
+            title.textContent = 'Signal 확장 프로그램 연결이 확인되지 않았어요.';
+            const instructions = document.createElement('span');
+            instructions.textContent = '설치한 뒤 페이지를 새로고침해 주세요.';
+            copy.append(title, instructions);
             const install = document.createElement('a');
             install.href = 'https://chromewebstore.google.com/detail/dblpllkikodcdlmfohdnljegobdbhinl?utm_source=item-share-cb';
             install.target = '_blank';
             install.rel = 'noopener noreferrer';
-            install.className = 'underline';
+            install.className = 'signal-cafe-action signal-cafe-install-link';
             install.textContent = 'Signal 확장 프로그램 설치';
-            status.replaceChildren('Signal 확장 프로그램 연결이 확인되지 않았어요. 설치한 뒤 페이지를 새로고침해 주세요. ', install);
+            notice.append(copy, install);
+            status.replaceChildren(notice);
         }
         try {
             for (let batch = 0; batch < 5 && hasMore; batch++) {
@@ -229,7 +239,9 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     }
     function applyFilters() {
         paint();
-        if (!loading) status.textContent = cards.childElementCount ? '' : '현재 조건에 맞는 미반응 글이 없어요.';
+        if (!loading && !status.querySelector('.signal-cafe-install')) {
+            status.textContent = cards.childElementCount ? '' : '현재 조건에 맞는 미반응 글이 없어요.';
+        }
     }
     heading.addEventListener('change', applyFilters);
     search.addEventListener('input', applyFilters);

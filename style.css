@@ -5226,6 +5226,24 @@ html.dark-mode .signal-archive-edit-actions .is-primary { background:#d95b59; co
     font-weight: 700;
 }
 .signal-cafe-action:disabled { opacity: .48; }
+.signal-cafe-install {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    padding: 18px 20px;
+    border: 1px solid var(--feed-line);
+    border-radius: 12px;
+    background: var(--feed-preview);
+}
+.signal-cafe-install-copy { display: grid; gap: 4px; min-width: 0; line-height: 1.5; }
+.signal-cafe-install-copy strong { font-size: 18px; font-weight: 800; }
+.signal-cafe-install-copy > span { font-size: 15px; }
+.signal-cafe-install-link { padding: 9px 13px; font-size: 15px; }
+.signal-cafe-install-link:hover, .signal-cafe-install-link:focus-visible {
+    border-color: var(--page-accent, #1e88e5);
+}
 .signal-cafe-boards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .signal-cafe-boards button[aria-pressed="true"] {
     background: color-mix(in srgb, var(--page-accent, #1e88e5) 15%, var(--feed-surface));
