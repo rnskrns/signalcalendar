@@ -5238,7 +5238,12 @@ body:not(.admin-mode) .signal-cafe-admin { display: none !important; }
 .signal-cafe-more[hidden] { display: none; }
 .signal-cafe-card-body { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
 html:has(#mainContent.signal-cafe-page) { overflow-x: hidden; scrollbar-gutter: stable both-edges; }
-body:has(#mainContent.signal-cafe-page) { overflow-x: clip; }
+body:has(#mainContent.signal-cafe-page) {
+    /* Override the desktop min-width: max-content on the legacy body layout. */
+    min-width: 0 !important;
+    max-width: 100%;
+    overflow-x: clip;
+}
 .planner-container:has(> #mainContent.signal-cafe-page) {
     display: block;
     box-sizing: border-box;
