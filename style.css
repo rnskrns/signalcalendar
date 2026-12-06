@@ -5169,6 +5169,8 @@ html.dark-mode .signal-archive-edit-actions .is-primary { background:#d95b59; co
     --feed-line: #45404b;
 }
 .signal-cafe-feed select {
+    min-width: 0;
+    max-width: 100%;
     padding: 8px 12px;
     border: 1px solid var(--feed-line);
     border-radius: 10px;
@@ -5234,9 +5236,15 @@ body:not(.admin-mode) .signal-cafe-admin { display: none !important; }
 .signal-cafe-confirm { margin-top: 20px; }
 .signal-cafe-more { margin: 18px auto 0; display: block; }
 .signal-cafe-more[hidden] { display: none; }
-.signal-cafe-card-body { flex: 1; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
-html:has(#mainContent.signal-cafe-page) { overflow-x: clip; }
-.planner-container:has(> #mainContent.signal-cafe-page) { display: block; }
+.signal-cafe-card-body { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
+html:has(#mainContent.signal-cafe-page) { overflow-x: hidden; scrollbar-gutter: stable both-edges; }
+body:has(#mainContent.signal-cafe-page) { overflow-x: clip; }
+.planner-container:has(> #mainContent.signal-cafe-page) {
+    display: block;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow-x: clip;
+}
 .planner-container:has(> #mainContent.signal-cafe-page) > #sideWrapper { display: none !important; }
 #mainContent.signal-cafe-page { display: block; min-width: 0; box-sizing: border-box; }
 #mainContent.signal-cafe-page > .signal-member-top-navigation { box-sizing: border-box; }

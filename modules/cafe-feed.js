@@ -163,23 +163,25 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             confirmed = readConfirmed();
             updateHeadings('');
         }
+        const existingIds = new Set(posts.map(post => post.id));
         loading = true;
         more.hidden = true;
         paint();
         status.textContent = '미반응 글을 불러오는 중…';
         try {
-            for (let batch = 0; batch < (fresh ? 5 : 1) && hasMore; batch++) {
-            const result = await request(member, selectedBoard, nextPage);
-            if (token !== generation || !section.isConnected) return;
-            if (!Array.isArray(result?.posts)) throw new Error(result?.error || '카페 응답을 읽을 수 없어요.');
-            for (const post of result.posts) {
-                if (selectedBoard === '44' && !['시그널', member].includes(post.heading)) continue;
-                if (!posts.some(item => item.id === post.id)) posts.push(post);
-            }
-            updateHeadings();
-            paint();
-            nextPage++;
-            hasMore = Boolean(result.hasMore);
+            for (let batch = 0; batch < 5 && hasMore; batch++) {
+                const result = await request(member, selectedBoard, nextPage);
+                if (token !== generation || !section.isConnected) return;
+                if (!Array.isArray(result?.posts)) throw new Error(result?.error || '카페 응답을 읽을 수 없어요.');
+                for (const post of result.posts) {
+                    if (selectedBoard === '44' && !['시그널', member].includes(post.heading)) continue;
+                    if (!posts.some(item => item.id === post.id)) posts.push(post);
+                }
+                updateHeadings();
+                paint();
+                nextPage++;
+                hasMore = Boolean(result.hasMore);
+                if (!fresh && visiblePosts().filter(post => !existingIds.has(post.id)).length >= 10) break;
             }
             loading = false;
             more.hidden = !hasMore;
