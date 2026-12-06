@@ -26,33 +26,52 @@ function request(member, board, page) {
     });
 }
 
-export function renderCafeFeed(container, member, navigation) {
+export function renderCafeFeed(container, member, navigation, canConfirm) {
     if (container.querySelector('.signal-cafe-feed')?.dataset.member === member) return;
     container.className = 'signal-centered-content signal-cafe-page w-full mx-auto pb-6';
-    container.innerHTML = navigation + '<section class="signal-cafe-feed p-5"><h2 class="text-2xl font-bold"></h2><div class="flex gap-3 my-4"><select aria-label="게시판"></select><select aria-label="말머리"></select></div><p role="status"></p><div class="grid gap-3"></div><button type="button" class="mt-4 border rounded-lg p-2" hidden>더 보기</button></section>';
+    container.innerHTML = navigation + '<section class="signal-cafe-feed p-5"><h2 class="text-2xl font-bold">놓친 글 모아보기</h2><div class="signal-cafe-boards" role="group" aria-label="게시판"></div><div class="flex gap-3 my-4"><select aria-label="말머리"></select><output class="signal-cafe-count" aria-live="polite"></output></div><p role="status"></p><div class="grid gap-3"></div><button type="button" class="mt-4 border rounded-lg p-2" hidden>더 보기</button></section>';
     const section = container.querySelector('.signal-cafe-feed');
     section.dataset.member = member;
-    section.querySelector('h2').textContent = member + ' 미반응 카페 글';
-    const [board, heading] = section.querySelectorAll('select');
+    const heading = section.querySelector('select');
+    const count = section.querySelector('output');
+    const boardGroup = section.querySelector('.signal-cafe-boards');
+    const boardNames = new Map([dedicated[member], ['24','시그널 핫클립'], ['70','꺼억'], ['44','AI그림']]);
+    let boardId = dedicated[member][0];
     const status = section.querySelector('[role=status]');
     const cards = status.nextElementSibling;
     const more = cards.nextElementSibling;
     more.className = 'signal-cafe-action signal-cafe-more';
-    const controls = board.parentElement;
+    const controls = heading.parentElement;
     controls.style.flexWrap = 'wrap';
     const all = document.createElement('button');
     const reset = document.createElement('button');
     for (const [button, label] of [[all, '전체 확인'], [reset, '초기화']]) {
         button.type = 'button';
-        button.className = 'signal-cafe-action';
+        button.className = 'signal-cafe-action signal-cafe-admin';
         button.textContent = label;
         controls.append(button);
     }
-    for (const [id, name] of [dedicated[member], ['24','시그널 핫클립'], ['70','꺼억'], ['44','AI그림']]) board.add(new Option(name,id));
+    for (const [id, name] of boardNames) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'signal-cafe-action';
+        button.dataset.board = id;
+        button.textContent = name;
+        button.setAttribute('aria-pressed', String(id === boardId));
+        button.onclick = () => {
+            if (id === boardId) return;
+            boardId = id;
+            for (const option of boardGroup.children) {
+                option.setAttribute('aria-pressed', String(option.dataset.board === id));
+            }
+            load(true);
+        };
+        boardGroup.append(button);
+    }
     cards.className = 'signal-cafe-grid';
     let posts = [], generation = 0, loading = false, confirmed = new Set();
     let nextPage = 1, hasMore = true;
-    const storageKey = () => `signal-cafe-confirmed:${member}:${board.value}`;
+    const storageKey = () => `signal-cafe-confirmed:${member}:${boardId}`;
     function readConfirmed() {
         try {
             const value = JSON.parse(localStorage.getItem(storageKey()) || '[]');
@@ -62,6 +81,7 @@ export function renderCafeFeed(container, member, navigation) {
         }
     }
     function saveConfirmed(next) {
+        if (!canConfirm()) return;
         try {
             localStorage.setItem(storageKey(), JSON.stringify([...next]));
         } catch {
@@ -75,8 +95,8 @@ export function renderCafeFeed(container, member, navigation) {
     const visiblePosts = () => posts.filter(post =>
         /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value));
     function updateHeadings(selected = heading.value) {
-        const values = new Set(board.value === '44' ? ['시그널', member] :
-            [...(boardHeadings[board.value] || []), ...posts.map(post => post.heading).filter(Boolean)]);
+        const values = new Set(boardId === '44' ? ['시그널', member] :
+            [...(boardHeadings[boardId] || []), ...posts.map(post => post.heading).filter(Boolean)]);
         heading.replaceChildren(new Option('전체 말머리', ''),
             ...[...values].map(value => new Option(value, value)));
         heading.value = values.has(selected) ? selected : '';
@@ -84,6 +104,7 @@ export function renderCafeFeed(container, member, navigation) {
     function paint() {
         cards.replaceChildren();
         const visible = visiblePosts();
+        count.textContent = `표시 중인 미반응 글 ${visible.length}개`;
         all.disabled = !visible.length;
         reset.disabled = !confirmed.size;
         for (const post of visible) {
@@ -109,7 +130,7 @@ export function renderCafeFeed(container, member, navigation) {
             body.className = 'signal-cafe-card-body';
             const time = typeof post.time === 'number' ? new Date(post.time).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'}) : post.time;
             for (const [tag, value] of [
-                ['div', [board.selectedOptions[0].text, post.heading].filter(Boolean).join(' · ')],
+                ['div', [boardNames.get(boardId), post.heading].filter(Boolean).join(' · ')],
                 ['strong', post.title],
                 ['div', [post.writer, time, '조회 ' + (post.views ?? '—'), '좋아요 ' + post.likes, '댓글 ' + post.comments].filter(Boolean).join(' · ')]
             ]) {
@@ -121,7 +142,7 @@ export function renderCafeFeed(container, member, navigation) {
             if (thumb.childElementCount) card.append(thumb);
             const mark = document.createElement('button');
             mark.type = 'button';
-            mark.className = 'signal-cafe-action signal-cafe-confirm';
+            mark.className = 'signal-cafe-action signal-cafe-confirm signal-cafe-admin';
             mark.textContent = '확인';
             mark.setAttribute('aria-label', post.title + ' 확인');
             mark.onclick = () => saveConfirmed(new Set([...confirmed, post.id]));
@@ -131,7 +152,7 @@ export function renderCafeFeed(container, member, navigation) {
     }
     async function load(fresh = false) {
         const token = ++generation;
-        const selectedBoard = board.value;
+        const selectedBoard = boardId;
         if (fresh) {
             posts = [];
             nextPage = 1;
@@ -168,7 +189,6 @@ export function renderCafeFeed(container, member, navigation) {
             }
         }
     }
-    board.onchange = () => load(true);
     heading.onchange = () => {
         paint();
         if (!loading) status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';

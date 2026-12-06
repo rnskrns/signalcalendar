@@ -3,7 +3,7 @@ import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDo
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { renderCafeFeed } from "./modules/cafe-feed.js?v=7";
+import { renderCafeFeed } from "./modules/cafe-feed.js?v=9";
 
 // =========================================================================
 // SOOP 확장프로그램 로그인 연동
@@ -9275,7 +9275,8 @@ function render() {
     document.body.classList.remove('mobile-member-page');
     if (memberViewMode === 'cafe' && ['다룽', '최또', '카나시'].includes(currentPage)) {
         const cafeContent = document.getElementById('mainContent');
-        if (cafeContent) renderCafeFeed(cafeContent, currentPage, buildMemberTopNavigation(currentPage, 'cafe'));
+        if (cafeContent) renderCafeFeed(cafeContent, currentPage, buildMemberTopNavigation(currentPage, 'cafe'),
+            () => Boolean(isAdmin && loggedInUser));
         return;
     }
     
@@ -9554,7 +9555,7 @@ function buildMemberTopNavigation(member, activeMenu = 'home') {
         { key:'clips', label:'클립', icon:'fi-rr-play-alt', action:`클립_${member}` },
         { key:'upbo', label:'업보정리', icon:'fi-rr-box-open', action:`업보정리_${member}` },
         { key:'career', label:'VR 대회 경력', icon:'fi-rr-trophy-star', action:`VR경력_${member}` },
-        ...(['다룽','최또','카나시'].includes(member) ? [{ key:'cafe', label:'카페 글', icon:'fi-rr-document', action:`${member}_cafe` }] : [])
+        ...(['다룽','최또','카나시'].includes(member) ? [{ key:'cafe', label:'놓친 소식', icon:'fi-rr-document', action:`${member}_cafe` }] : [])
     ].filter(item => item.key === 'home' || visibility[item.key] !== false);
     const toolsHtml = toolItems.map(item => `<button type="button" class="${activeMenu === item.key ? 'is-current' : ''}" onclick="changeTab('${item.action}')"><i class="fi ${item.icon}"></i><span>${item.label}</span></button>`).join('');
     const linksHtml = visibility.links === false ? '' : getMemberDisplayLinks(member).map(link => {
