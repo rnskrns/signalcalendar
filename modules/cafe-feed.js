@@ -7,18 +7,32 @@ const boardHeadings = {
     '103': ['반응', '정보', '닭발', '시그널', '타스', '리캡', '영화', '뉴나시 레퍼런스']
 };
 
-function request(member, board, page) {
+function request(member, board, page, onConnectionDelay) {
     return new Promise((resolve, reject) => {
         const requestId = crypto.randomUUID();
-        const timer = setTimeout(() => {
+        function stopWaiting() {
+            clearTimeout(connectionTimer);
+            clearTimeout(responseTimer);
             window.removeEventListener('message', receive);
-            reject(new Error('Signal 확장 프로그램 연결 또는 네이버 로그인을 확인해 주세요.'));
+        }
+        let acknowledged = false;
+        const connectionTimer = setTimeout(onConnectionDelay, 5000);
+        const responseTimer = setTimeout(() => {
+            stopWaiting();
+            const error = new Error('카페 조회 응답이 지연되고 있어요. 다시 시도해 주세요.');
+            if (!acknowledged) error.code = 'SIGNAL_EXTENSION_UNAVAILABLE';
+            reject(error);
         }, 120000);
         function receive(event) {
             if (event.source !== window || event.origin !== location.origin ||
-                event.data?.type !== 'SIGNAL_CAFE_FEED_RESPONSE' || event.data.requestId !== requestId) return;
-            clearTimeout(timer);
-            window.removeEventListener('message', receive);
+                event.data?.requestId !== requestId) return;
+            if (event.data.type === 'SIGNAL_CAFE_FEED_ACK') {
+                acknowledged = true;
+                clearTimeout(connectionTimer);
+                return;
+            }
+            if (event.data.type !== 'SIGNAL_CAFE_FEED_RESPONSE') return;
+            stopWaiting();
             resolve(event.data.result);
         }
         window.addEventListener('message', receive);
@@ -173,12 +187,24 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         loading = true;
         more.hidden = true;
         paint();
-        status.textContent = '미반응 글을 불러오는 중…';
+        const loadingMessage = '미반응 글을 불러오는 중…';
+        status.textContent = loadingMessage;
+        function showInstallLink() {
+            if (token !== generation || !section.isConnected) return;
+            const install = document.createElement('a');
+            install.href = 'https://chromewebstore.google.com/detail/dblpllkikodcdlmfohdnljegobdbhinl?utm_source=item-share-cb';
+            install.target = '_blank';
+            install.rel = 'noopener noreferrer';
+            install.className = 'underline';
+            install.textContent = 'Signal 확장 프로그램 설치';
+            status.replaceChildren('Signal 확장 프로그램 연결이 확인되지 않았어요. 설치한 뒤 페이지를 새로고침해 주세요. ', install);
+        }
         try {
             for (let batch = 0; batch < 5 && hasMore; batch++) {
-                const result = await request(member, selectedBoard, nextPage);
+                const result = await request(member, selectedBoard, nextPage, showInstallLink);
                 if (token !== generation || !section.isConnected) return;
                 if (!Array.isArray(result?.posts)) throw new Error(result?.error || '카페 응답을 읽을 수 없어요.');
+                status.textContent = loadingMessage;
                 for (const post of result.posts) {
                     if (selectedBoard === '44' && !['시그널', member].includes(post.heading)) continue;
                     if (!posts.some(item => item.id === post.id)) posts.push(post);
@@ -193,10 +219,11 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             more.hidden = !hasMore;
             status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
         } catch (error) {
-            if (token === generation) {
+            if (token === generation && section.isConnected) {
                 loading = false;
                 more.hidden = false;
                 status.textContent = error.message;
+                if (error.code === 'SIGNAL_EXTENSION_UNAVAILABLE') showInstallLink();
             }
         }
     }

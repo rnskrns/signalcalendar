@@ -3,7 +3,7 @@ import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDo
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { renderCafeFeed } from "./modules/cafe-feed.js?v=12";
+import { renderCafeFeed } from "./modules/cafe-feed.js?v=13";
 
 // =========================================================================
 // SOOP 확장프로그램 로그인 연동
