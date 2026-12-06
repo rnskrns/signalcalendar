@@ -29,10 +29,11 @@ function request(member, board, page) {
 export function renderCafeFeed(container, member, navigation, canConfirm) {
     if (container.querySelector('.signal-cafe-feed')?.dataset.member === member) return;
     container.className = 'signal-centered-content signal-cafe-page w-full mx-auto pb-6';
-    container.innerHTML = navigation + '<section class="signal-cafe-feed p-5"><h2 class="text-2xl font-bold">놓친 글 모아보기</h2><div class="signal-cafe-boards" role="group" aria-label="게시판"></div><div class="flex gap-3 my-4"><select aria-label="말머리"></select><output class="signal-cafe-count" aria-live="polite"></output></div><p role="status"></p><div class="grid gap-3"></div><button type="button" class="mt-4 border rounded-lg p-2" hidden>더 보기</button></section>';
+    container.innerHTML = navigation + '<section class="signal-cafe-feed p-5"><header class="signal-cafe-header"><h2 class="text-2xl font-bold">놓친 글 모아보기</h2><input class="signal-cafe-search" type="search" aria-label="제목 또는 닉네임 검색" placeholder="제목 또는 닉네임 검색"></header><div class="signal-cafe-boards" role="group" aria-label="게시판"></div><div class="flex gap-3 my-4"><select aria-label="말머리"></select><output class="signal-cafe-count" aria-live="polite"></output></div><p role="status"></p><div class="grid gap-3"></div><button type="button" class="mt-4 border rounded-lg p-2" hidden>더 보기</button></section>';
     const section = container.querySelector('.signal-cafe-feed');
     section.dataset.member = member;
     const heading = section.querySelector('select');
+    const search = section.querySelector('input[type="search"]');
     const count = section.querySelector('output');
     const countValue = document.createElement('strong');
     count.title = '현재 표시 중인 미반응 글 개수';
@@ -95,8 +96,13 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         paint();
         if (!loading) status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
     }
-    const visiblePosts = () => posts.filter(post =>
-        /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value));
+    const searchText = value => String(value ?? '').normalize('NFC').toLocaleLowerCase('ko');
+    const visiblePosts = () => {
+        const query = searchText(search.value.trim());
+        return posts.filter(post =>
+            /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value) &&
+            (!query || searchText(post.title).includes(query) || searchText(post.writer).includes(query)));
+    };
     function updateHeadings(selected = heading.value) {
         const values = new Set(boardId === '44' ? ['시그널', member] :
             [...(boardHeadings[boardId] || []), ...posts.map(post => post.heading).filter(Boolean)]);
@@ -194,10 +200,12 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             }
         }
     }
-    heading.onchange = () => {
+    function applyFilters() {
         paint();
-        if (!loading) status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
-    };
+        if (!loading) status.textContent = cards.childElementCount ? '' : '현재 조건에 맞는 미반응 글이 없어요.';
+    }
+    heading.addEventListener('change', applyFilters);
+    search.addEventListener('input', applyFilters);
     all.onclick = () => saveConfirmed(new Set([...confirmed, ...visiblePosts().map(post => post.id)]));
     reset.onclick = () => saveConfirmed(new Set());
     more.onclick = () => { if (!loading) load(); };

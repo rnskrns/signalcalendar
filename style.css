@@ -5168,7 +5168,20 @@ html.dark-mode .signal-archive-edit-actions .is-primary { background:#d95b59; co
     --feed-preview: #302d36;
     --feed-line: #45404b;
 }
-.signal-cafe-feed select {
+.signal-cafe-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.signal-cafe-search {
+    width: min(100%, 240px);
+    min-width: 0;
+    margin-inline-start: auto;
+}
+.signal-cafe-feed select,
+.signal-cafe-search {
     min-width: 0;
     max-width: 100%;
     padding: 8px 12px;

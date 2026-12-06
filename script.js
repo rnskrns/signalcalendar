@@ -3,7 +3,7 @@ import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDo
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { renderCafeFeed } from "./modules/cafe-feed.js?v=11";
+import { renderCafeFeed } from "./modules/cafe-feed.js?v=12";
 
 // =========================================================================
 // SOOP 확장프로그램 로그인 연동
@@ -1333,7 +1333,7 @@ const SIGNAL_RECORDS_PAGE_SIZE = 30;
 let signalRecordsCursorDate = null;
 let signalRecordsHasMore = true;
 let signalRecordsLoadingMore = false;
-let signalArchiveMemberFilter = '전체 일정';
+const signalArchiveMemberFilter = new Set();
 let signalArchiveMonthFilter = '';
 let signalArchiveInitialScrollPending = true;
 let signalArchiveScrollHandler = null;
@@ -12260,7 +12260,9 @@ function formatSignalArchiveMonth(monthKey) {
 }
 
 window.setSignalArchiveMemberFilter = function(member) {
-    signalArchiveMemberFilter = member;
+    if (member === '전체 일정') signalArchiveMemberFilter.clear();
+    else if (signalArchiveMemberFilter.has(member)) signalArchiveMemberFilter.delete(member);
+    else if (SIGNAL_ARCHIVE_MEMBERS.includes(member)) signalArchiveMemberFilter.add(member);
     signalArchiveMonthFilter = getTodayYYYYMMDD().slice(0, 7);
     signalArchiveInitialScrollPending = true;
     renderSignalPage();
@@ -12402,9 +12404,10 @@ window.saveSignalArchiveOverride = async function() {
 function renderSignalPage() {
     const content = document.getElementById('mainContent');
     const allEntries = getSignalArchiveEntries();
-    const memberEntries = signalArchiveMemberFilter === '전체 일정'
+    const selectedMembers = SIGNAL_ARCHIVE_MEMBERS.filter(member => signalArchiveMemberFilter.has(member));
+    const memberEntries = !selectedMembers.length
         ? allEntries
-        : allEntries.filter(entry => entry.participants.has(signalArchiveMemberFilter));
+        : allEntries.filter(entry => selectedMembers.some(member => entry.participants.has(member)));
     const currentMonthKey = getTodayYYYYMMDD().slice(0, 7);
     // 미래 일정이 있어도 시그널 탭에 처음 들어왔을 때는 항상 오늘이 속한 월부터 보여준다.
     // 현재 월에 일정이 하나도 없어도 월 버튼과 빈 상태를 표시해 기준 월이 바뀌지 않게 한다.
@@ -12417,8 +12420,8 @@ function renderSignalPage() {
 
     const memberButtons = ['전체 일정', ...SIGNAL_ARCHIVE_MEMBERS].map(member => {
         const count = member === '전체 일정' ? allEntries.length : counts[member];
-        const active = signalArchiveMemberFilter === member ? ' is-active' : '';
-        return `<button type="button" class="signal-archive-member${active}" onclick="setSignalArchiveMemberFilter('${member}')">
+        const active = member === '전체 일정' ? !selectedMembers.length : signalArchiveMemberFilter.has(member);
+        return `<button type="button" class="signal-archive-member${active ? ' is-active' : ''}" aria-pressed="${active}" onclick="setSignalArchiveMemberFilter('${member}')">
             <span>${member}</span><strong>${count}</strong>
         </button>`;
     }).join('');
@@ -12467,7 +12470,7 @@ function renderSignalPage() {
             </aside>
             <section class="signal-archive-main">
                 <div class="signal-archive-toolbar">
-                    <div><span>선택한 멤버</span><strong>${signalArchiveMemberFilter}</strong></div>
+                    <div><span>선택한 멤버</span><strong>${selectedMembers.join(' · ') || '전체 일정'}</strong></div>
                     <div class="signal-archive-months">${monthButtons}</div>
                 </div>
                 <div class="signal-archive-list">
