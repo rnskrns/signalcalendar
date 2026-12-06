@@ -1,4 +1,11 @@
 const dedicated = {'다룽':['96','룽이봤'], '최또':['98','또이봤'], '카나시':['103','카이봤']};
+const boardHeadings = {
+    '24': ['시그널', '시이봤'],
+    '70': ['요리', '외식'],
+    '96': ['반응', '정보', '민물', '시그널', '타스', '리캡'],
+    '98': ['반응', '정보', '똥글', '시그널', '타스', '리캡', '챗GPT', '와우'],
+    '103': ['반응', '정보', '닭발', '시그널', '타스', '리캡', '영화', '뉴나시 레퍼런스']
+};
 
 function request(member, board, page) {
     return new Promise((resolve, reject) => {
@@ -29,14 +36,57 @@ export function renderCafeFeed(container, member, navigation) {
     const [board, heading] = section.querySelectorAll('select');
     const status = section.querySelector('[role=status]');
     const cards = status.nextElementSibling;
-    const more = cards.nextElementSibling;
+    cards.nextElementSibling.remove();
+    const controls = board.parentElement;
+    controls.style.flexWrap = 'wrap';
+    const all = document.createElement('button');
+    const reset = document.createElement('button');
+    for (const [button, label] of [[all, '전체 확인'], [reset, '초기화']]) {
+        button.type = 'button';
+        button.className = 'signal-cafe-action';
+        button.textContent = label;
+        controls.append(button);
+    }
     for (const [id, name] of [dedicated[member], ['24','시그널 핫클립'], ['70','꺼억'], ['44','AI그림']]) board.add(new Option(name,id));
     cards.className = 'signal-cafe-grid';
-    let posts = [], page = 0, generation = 0;
+    let posts = [], generation = 0, loading = false, confirmed = new Set();
+    const storageKey = () => `signal-cafe-confirmed:${member}:${board.value}`;
+    function readConfirmed() {
+        try {
+            const value = JSON.parse(localStorage.getItem(storageKey()) || '[]');
+            return new Set(Array.isArray(value) ? value : []);
+        } catch {
+            return new Set();
+        }
+    }
+    function saveConfirmed(next) {
+        try {
+            localStorage.setItem(storageKey(), JSON.stringify([...next]));
+        } catch {
+            status.textContent = '이 브라우저에 확인 기록을 저장할 수 없어요.';
+            return;
+        }
+        confirmed = next;
+        paint();
+        if (!loading) status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
+    }
+    const visiblePosts = () => posts.filter(post =>
+        /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value));
+    function updateHeadings(selected = heading.value) {
+        const values = new Set(board.value === '44' ? ['시그널', member] :
+            [...(boardHeadings[board.value] || []), ...posts.map(post => post.heading).filter(Boolean)]);
+        heading.replaceChildren(new Option('전체 말머리', ''),
+            ...[...values].map(value => new Option(value, value)));
+        heading.value = values.has(selected) ? selected : '';
+    }
     function paint() {
         cards.replaceChildren();
-        for (const post of posts) {
-            if ((heading.value && post.heading !== heading.value) || !/^\d+$/.test(post.id)) continue;
+        const visible = visiblePosts();
+        all.disabled = !visible.length;
+        reset.disabled = !confirmed.size;
+        for (const post of visible) {
+            const item = document.createElement('article');
+            item.className = 'signal-cafe-item';
             const card = document.createElement('a');
             card.className = 'signal-cafe-card';
             card.href = 'https://cafe.naver.com/ca-fe/cafes/30973382/articles/' + post.id;
@@ -66,38 +116,53 @@ export function renderCafeFeed(container, member, navigation) {
                 body.append(line);
             }
             card.append(thumb, body);
-            cards.append(card);
+            const mark = document.createElement('button');
+            mark.type = 'button';
+            mark.className = 'signal-cafe-action signal-cafe-confirm';
+            mark.textContent = '확인';
+            mark.setAttribute('aria-label', post.title + ' 확인');
+            mark.onclick = () => saveConfirmed(new Set([...confirmed, post.id]));
+            item.append(card, mark);
+            cards.append(item);
         }
     }
-    async function load(reset) {
+    async function load() {
         const token = ++generation;
-        if (reset) {
-            posts = [];
-            page = 0;
-            heading.replaceChildren(new Option('전체 말머리',''));
-            cards.replaceChildren();
-        }
-        more.hidden = true;
+        const selectedBoard = board.value;
+        posts = [];
+        confirmed = readConfirmed();
+        updateHeadings('');
+        loading = true;
+        paint();
         status.textContent = '미반응 글을 불러오는 중…';
         try {
-            const result = await request(member, board.value, page + 1);
+            for (let page = 1; page <= 5; page++) {
+            const result = await request(member, selectedBoard, page);
             if (token !== generation || !section.isConnected) return;
             if (!Array.isArray(result?.posts)) throw new Error(result?.error || '카페 응답을 읽을 수 없어요.');
-            page++;
-            for (const post of result.posts) if (!posts.some(item => item.id === post.id)) posts.push(post);
-            const selected = heading.value;
-            heading.replaceChildren(new Option('전체 말머리',''),
-                ...[...new Set(posts.map(post => post.heading).filter(Boolean))].map(value => new Option(value,value)));
-            heading.value = selected;
+            for (const post of result.posts) {
+                if (selectedBoard === '44' && !['시그널', member].includes(post.heading)) continue;
+                if (!posts.some(item => item.id === post.id)) posts.push(post);
+            }
+            updateHeadings();
             paint();
-            status.textContent = posts.length ? '' : '이 페이지에는 표시할 미반응 글이 없어요.';
-            more.hidden = !result.hasMore;
+            if (!result.hasMore) break;
+            }
+            loading = false;
+            status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
         } catch (error) {
-            if (token === generation) status.textContent = error.message;
+            if (token === generation) {
+                loading = false;
+                status.textContent = error.message;
+            }
         }
     }
-    board.onchange = () => load(true);
-    heading.onchange = paint;
-    more.onclick = () => load(false);
-    load(true);
+    board.onchange = load;
+    heading.onchange = () => {
+        paint();
+        if (!loading) status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
+    };
+    all.onclick = () => saveConfirmed(new Set([...confirmed, ...visiblePosts().map(post => post.id)]));
+    reset.onclick = () => saveConfirmed(new Set());
+    load();
 }
