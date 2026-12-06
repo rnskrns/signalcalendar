@@ -34,6 +34,9 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     section.dataset.member = member;
     const heading = section.querySelector('select');
     const count = section.querySelector('output');
+    const countValue = document.createElement('strong');
+    count.title = '현재 표시 중인 미반응 글 개수';
+    count.append('미반응 글 ', countValue);
     const boardGroup = section.querySelector('.signal-cafe-boards');
     const boardNames = new Map([dedicated[member], ['24','시그널 핫클립'], ['70','꺼억'], ['44','AI그림']]);
     let boardId = dedicated[member][0];
@@ -104,7 +107,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     function paint() {
         cards.replaceChildren();
         const visible = visiblePosts();
-        count.textContent = `표시 중인 미반응 글 ${visible.length}개`;
+        countValue.textContent = `${visible.length}개`;
         all.disabled = !visible.length;
         reset.disabled = !confirmed.size;
         for (const post of visible) {
@@ -112,7 +115,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             item.className = 'signal-cafe-item';
             const card = document.createElement('a');
             card.className = 'signal-cafe-card';
-            card.href = 'https://cafe.naver.com/ca-fe/cafes/30973382/articles/' + post.id;
+            card.href = 'https://cafe.naver.com/restormy/' + post.id;
             card.target = '_blank';
             card.rel = 'noopener noreferrer';
             const thumb = document.createElement('div');
@@ -197,4 +200,5 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     reset.onclick = () => saveConfirmed(new Set());
     more.onclick = () => { if (!loading) load(); };
     load(true);
+    if (document.scrollingElement) document.scrollingElement.scrollLeft = 0;
 }
