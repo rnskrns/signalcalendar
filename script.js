@@ -3,6 +3,7 @@ import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDo
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
+import { renderCafeFeed } from "./modules/cafe-feed.js";
 
 // =========================================================================
 // SOOP 확장프로그램 로그인 연동
@@ -8915,7 +8916,13 @@ async function changeTab(tabName) {
     const clipMatch = String(tabName).match(/^클립_(달타|다룽|최또|카나시)$/);
     const calendarMatch = String(tabName).match(/^(달타|다룽|최또|카나시)_calendar$/);
     const vrCareerMatch = String(tabName).match(/^VR경력_(달타|다룽|최또|카나시)$/);
-    if (vrCareerMatch) {
+    const cafeMatch = String(tabName).match(/^(다룽|최또|카나시)_cafe$/);
+    if (cafeMatch) {
+        currentPage = cafeMatch[1];
+        memberViewMode = 'cafe';
+        const slug = {'다룽':'darung','최또':'choiagain','카나시':'kanashi'}[currentPage];
+        window.location.hash = `#member/${slug}/cafe`;
+    } else if (vrCareerMatch) {
         currentPage = 'VR경력';
         vrCareerMember = vrCareerMatch[1];
         const memberSlug = {'달타':'dalta','다룽':'darung','최또':'choiagain','카나시':'kanashi'}[vrCareerMember];
@@ -9251,6 +9258,10 @@ function buildScheduleCardHtml(sch, isMobileCard = false) {
 }
 
 function render() {
+    if (memberViewMode === 'cafe' && ['다룽', '최또', '카나시'].includes(currentPage)) {
+        renderCafeFeed(document.getElementById('mainContent'), currentPage, buildMemberTopNavigation(currentPage, 'cafe'));
+        return;
+    }
     if (currentPage !== '시그널' && signalArchiveScrollHandler) {
         window.removeEventListener('scroll', signalArchiveScrollHandler);
         signalArchiveScrollHandler = null;
@@ -9541,7 +9552,8 @@ function buildMemberTopNavigation(member, activeMenu = 'home') {
         { key:'songbook', label:'노래책', icon:'fi-rr-music-alt', action:`노래책_${member}` },
         { key:'clips', label:'클립', icon:'fi-rr-play-alt', action:`클립_${member}` },
         { key:'upbo', label:'업보정리', icon:'fi-rr-box-open', action:`업보정리_${member}` },
-        { key:'career', label:'VR 대회 경력', icon:'fi-rr-trophy-star', action:`VR경력_${member}` }
+        { key:'career', label:'VR 대회 경력', icon:'fi-rr-trophy-star', action:`VR경력_${member}` },
+        ...(['다룽','최또','카나시'].includes(member) ? [{ key:'cafe', label:'카페 글', icon:'fi-rr-document', action:`${member}_cafe` }] : [])
     ].filter(item => item.key === 'home' || visibility[item.key] !== false);
     const toolsHtml = toolItems.map(item => `<button type="button" class="${activeMenu === item.key ? 'is-current' : ''}" onclick="changeTab('${item.action}')"><i class="fi ${item.icon}"></i><span>${item.label}</span></button>`).join('');
     const linksHtml = visibility.links === false ? '' : getMemberDisplayLinks(member).map(link => {
@@ -14570,7 +14582,7 @@ async function initApp() {
 
     const currentHash = window.location.hash;
     const currentHashPath = currentHash.split('?')[0];
-    const memberRouteMatch = currentHashPath.match(/^#member\/(dalta|darung|choiagain|kanashi)\/(home|calendar|clips|upbo|career)$/);
+    const memberRouteMatch = currentHashPath.match(/^#member\/(dalta|darung|choiagain|kanashi)\/(home|calendar|clips|upbo|career|cafe)$/);
     if (partDividerInviteCode) {
         currentPage = '파트분배기';
         initialTab = '파트분배기';
@@ -14581,6 +14593,7 @@ async function initApp() {
         currentPage = routeMember;
         memberViewMode = routeView;
         if (routeView === 'calendar') initialTab = `${routeMember}_calendar`;
+        else if (routeView === 'cafe' && routeMember !== '달타') initialTab = `${routeMember}_cafe`;
         else if (routeView === 'clips') initialTab = `클립_${routeMember}`;
         else if (routeView === 'upbo') initialTab = `업보정리_${routeMember}`;
         else if (routeView === 'career') initialTab = `VR경력_${routeMember}`;
