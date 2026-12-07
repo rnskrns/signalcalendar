@@ -12244,6 +12244,29 @@ function getSignalArchiveEntries() {
     });
 }
 
+function getSignalSharedOffDates(schedules) {
+    const membersByDate = new Map();
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    for (const schedule of schedules) {
+        const member = schedule.tabOrMember;
+        if (schedule.globalType !== '휴방' || !SIGNAL_ARCHIVE_MEMBERS.includes(member)) continue;
+        const start = schedule.startDate || schedule.date;
+        const end = schedule.endDate || start;
+        if (!datePattern.test(start) || !datePattern.test(end)) continue;
+        const day = new Date(`${start}T00:00:00Z`);
+        const last = new Date(`${end}T00:00:00Z`);
+        for (; day <= last; day.setUTCDate(day.getUTCDate() + 1)) {
+            const date = day.toISOString().slice(0, 10);
+            if (!membersByDate.has(date)) membersByDate.set(date, new Set());
+            membersByDate.get(date).add(member);
+        }
+    }
+    return [...membersByDate]
+        .filter(([, members]) => members.size === SIGNAL_ARCHIVE_MEMBERS.length)
+        .map(([date]) => date)
+        .sort((a, b) => b.localeCompare(a));
+}
+
 function formatSignalArchiveDate(entry) {
     const toLabel = value => {
         const [, month, day] = String(value).split('-').map(Number);
@@ -12404,6 +12427,10 @@ window.saveSignalArchiveOverride = async function() {
 function renderSignalPage() {
     const content = document.getElementById('mainContent');
     const allEntries = getSignalArchiveEntries();
+    const sharedOffDates = getSignalSharedOffDates(scheduleList);
+    const offDateFormatter = new Intl.DateTimeFormat('ko-KR', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC'
+    });
     const selectedMembers = SIGNAL_ARCHIVE_MEMBERS.filter(member => signalArchiveMemberFilter.has(member));
     const memberEntries = !selectedMembers.length
         ? allEntries
@@ -12478,6 +12505,12 @@ function renderSignalPage() {
                 </div>
             </section>
         </div>
+        <details class="signal-archive-off-days" open>
+            <summary><strong>노노 시그널</strong><span>${sharedOffDates.length}일</span></summary>
+            ${sharedOffDates.length ? `<ul>${sharedOffDates.map(date =>
+                `<li><time datetime="${date}">${offDateFormatter.format(new Date(`${date}T00:00:00Z`))}</time></li>`
+            ).join('')}</ul>` : '<p>네 멤버 모두 휴방으로 등록된 날이 없습니다.</p>'}
+        </details>
     </div>`;
     content.className = 'signal-centered-content shrink-0 transition-all duration-300 w-full max-w-full pb-6';
     setupSignalArchiveScrollSpy(currentMonthKey);
