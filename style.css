@@ -5018,6 +5018,7 @@ html.dark-mode .vr-career-heading-copy p{color:#b7aeb3}
 .signal-archive-month-section { display:grid; gap:12px; scroll-margin-top:150px; }
 .signal-archive-off-days {
     margin-top: 32px;
+    scroll-margin-top: 110px;
     padding: 18px clamp(14px, 3vw, 24px);
     border: 1px solid #eaded8;
     border-radius: 18px;
@@ -5029,6 +5030,7 @@ html.dark-mode .vr-career-heading-copy p{color:#b7aeb3}
 .signal-archive-off-days ul, .signal-archive-off-days p { margin-top: 14px; }
 .signal-archive-off-days li { padding: 6px 10px; border: 1px solid #eaded8; border-radius: 9px; }
 html.dark-mode .signal-archive-off-days, html.dark-mode .signal-archive-off-days li { border-color: #4a424b; }
+.signal-archive-member.signal-archive-off-link { margin-top: 10px; gap: 12px; }
 .signal-archive-month-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 4px 4px; border-bottom:1px solid #eaded8; }
 .signal-archive-month-heading h3 { margin:0; color:#59443e; font-family:'Paperozi',sans-serif; font-size:21px; font-weight:800; }
 .signal-archive-month-heading span { color:#a58f88; font-size:11px; font-weight:800; }

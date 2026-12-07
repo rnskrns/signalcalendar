@@ -12494,6 +12494,9 @@ function renderSignalPage() {
             <aside class="signal-archive-sidebar">
                 <h3>멤버</h3>
                 <div class="signal-archive-members">${memberButtons}</div>
+                <button type="button" class="signal-archive-member signal-archive-off-link" aria-controls="signalArchiveOffDays">
+                    <span>노노 시그널</span><strong>${sharedOffDates.length}일</strong>
+                </button>
             </aside>
             <section class="signal-archive-main">
                 <div class="signal-archive-toolbar">
@@ -12505,7 +12508,7 @@ function renderSignalPage() {
                 </div>
             </section>
         </div>
-        <details class="signal-archive-off-days" open>
+        <details id="signalArchiveOffDays" class="signal-archive-off-days" open>
             <summary><strong>노노 시그널</strong><span>${sharedOffDates.length}일</span></summary>
             ${sharedOffDates.length ? `<ul>${sharedOffDates.map(date =>
                 `<li><time datetime="${date}">${offDateFormatter.format(new Date(`${date}T00:00:00Z`))}</time></li>`
@@ -12513,6 +12516,12 @@ function renderSignalPage() {
         </details>
     </div>`;
     content.className = 'signal-centered-content shrink-0 transition-all duration-300 w-full max-w-full pb-6';
+    const offDays = content.querySelector('#signalArchiveOffDays');
+    content.querySelector('.signal-archive-off-link').addEventListener('click', () => {
+        offDays.open = true;
+        offDays.querySelector('summary').focus({ preventScroll: true });
+        offDays.scrollIntoView({ block: 'start' });
+    });
     setupSignalArchiveScrollSpy(currentMonthKey);
 }
 
