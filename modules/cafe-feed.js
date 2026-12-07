@@ -120,7 +120,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     function updateHeadings(selected = heading.value) {
         const values = new Set(boardId === '44' ? ['시그널', member] :
             [...(boardHeadings[boardId] || []), ...posts.map(post => post.heading).filter(Boolean)]);
-        heading.replaceChildren(new Option('전체 말머리', ''),
+        heading.replaceChildren(new Option('전체', ''),
             ...[...values].map(value => new Option(value, value)));
         heading.value = values.has(selected) ? selected : '';
     }
