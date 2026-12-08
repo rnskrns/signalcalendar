@@ -5309,3 +5309,130 @@ body:has(#mainContent.signal-cafe-page) {
 #mainContent.signal-cafe-page > .signal-member-top-navigation { box-sizing: border-box; }
 .signal-cafe-card-body > div { font-size: 12px; line-height: 1.5; opacity: .82; }
 .signal-cafe-card-body > strong { font-size: 15px; line-height: 1.4; }
+
+.seasonal-horizon {
+    display: none;
+    position: fixed;
+    inset-inline-end: 0;
+    bottom: 0;
+    width: min(100%, 510px);
+    height: clamp(100px, 17vw, 175px);
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1400;
+    mask-image: linear-gradient(to right, transparent, #000 47%);
+}
+.seasonal-preview {
+    position: fixed;
+    inset-inline-start: 16px;
+    bottom: 16px;
+    z-index: 1800;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    color: #473431;
+    background: #fffaf7;
+    border: 1px solid #ded4cf;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px #0002;
+}
+.seasonal-preview summary { cursor: pointer; padding: 9px 12px; font-weight: 800; }
+.seasonal-preview > div { display: grid; gap: 2px; padding: 0 6px 6px; }
+.seasonal-preview button { padding: 8px; text-align: start; border-radius: 6px; }
+.seasonal-preview button:hover { background: #ebdad357; }
+html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-color: #484049; }
+@media (max-width: 1050px) {
+    .seasonal-preview { bottom: calc(102px + env(safe-area-inset-bottom)); }
+}
+.seasonal-horizon[data-scene] {
+    display: block;
+    background: radial-gradient(ellipse at 73% 100%, var(--horizon-glow), transparent 67%);
+    animation: seasonal-horizon-fade 5s ease both;
+}
+.seasonal-horizon[data-scene="sunset"] {
+    --horizon-glow: #bc577e70;
+    --horizon-ridge: #6f4c6870;
+    --sun-color: #ffbd87;
+    --sun-start: -23px;
+    --sun-end: 43px;
+}
+.seasonal-horizon[data-scene="sunrise"] {
+    --horizon-glow: #edaf6b85;
+    --horizon-ridge: #63779575;
+    --sun-color: #fff1cc;
+    --sun-start: 43px;
+    --sun-end: -23px;
+}
+html.dark-mode .seasonal-horizon[data-scene="sunset"] { --horizon-ridge: #21172d; }
+html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b40; }
+.seasonal-horizon:is([data-scene="sunset"], [data-scene="sunrise"])::before {
+    content: '';
+    position: absolute;
+    left: 73%;
+    bottom: 0;
+    width: clamp(35px, 6vw, 58px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--sun-color);
+    box-shadow: 0 0 34px var(--horizon-glow);
+    animation: seasonal-sun-travel 3s cubic-bezier(.24,.61,.4,1) both;
+}
+.seasonal-horizon:is([data-scene="sunset"], [data-scene="sunrise"])::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 28px;
+    background: var(--horizon-ridge);
+    clip-path: polygon(0 69%, 23% 41%, 38% 64%, 60% 40%, 76% 49%, 91% 22%, 100% 33%, 100% 100%, 0 100%);
+}
+.seasonal-horizon:is([data-scene="busking"], [data-scene="eve"], [data-scene="christmas"]) {
+    inset: 0 0 auto;
+    width: 100%;
+    height: clamp(125px, 18vw, 215px);
+    mask-image: linear-gradient(#000 50%, transparent);
+}
+.seasonal-horizon[data-scene="busking"] {
+    --particle-color: #ae3f3a;
+    --particle-travel: -38px;
+    background: conic-gradient(from 140deg at 14% 0%, transparent 0deg, #e6a16460 16deg, transparent 34deg),
+                conic-gradient(from 182deg at 87% 0%, transparent 0deg, #cc536154 19deg, transparent 36deg);
+}
+.seasonal-horizon[data-scene="eve"] {
+    --particle-color: #708baa;
+    background: radial-gradient(ellipse at 18% 0%, #fdc98150, transparent 41%),
+                radial-gradient(ellipse at 83% 0%, #fdc98150, transparent 43%);
+}
+.seasonal-horizon[data-scene="christmas"] {
+    --particle-color: #547c72;
+    background: radial-gradient(ellipse at 11% 0%, #c9536959, transparent 47%),
+                radial-gradient(ellipse at 92% 0%, #39876d50, transparent 49%);
+}
+html.dark-mode .seasonal-horizon[data-scene="busking"] { --particle-color: #ffe0a8; }
+html.dark-mode .seasonal-horizon:is([data-scene="eve"], [data-scene="christmas"]) { --particle-color: #e3eef9; }
+.seasonal-horizon span {
+    position: absolute;
+    left: var(--particle-x);
+    top: var(--particle-y);
+    color: var(--particle-color);
+    font-size: 13px;
+    line-height: 1;
+    animation: seasonal-particle-drift 3.8s ease-out var(--particle-delay) both;
+}
+.seasonal-horizon[data-scene="christmas"] span:nth-child(3n + 2) { color: #b79557; font-size: 16px; }
+.seasonal-horizon[data-scene="busking"] span { font-size: 16px; }
+@keyframes seasonal-particle-drift {
+    0% { opacity: 0; transform: translateY(0); }
+    24% { opacity: .8; }
+    78% { opacity: .55; }
+    100% { opacity: 0; transform: translate(10px, var(--particle-travel, 56px)); }
+}
+@keyframes seasonal-sun-travel {
+    from { transform: translate(-50%, var(--sun-start)); }
+    to { transform: translate(-50%, var(--sun-end)); }
+}
+@keyframes seasonal-horizon-fade {
+    0%, 100% { opacity: 0; }
+    12%, 72% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .seasonal-horizon[data-scene] { display: none; }
+}

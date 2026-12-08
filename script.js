@@ -815,6 +815,56 @@ function getTodayYYYYMMDD() {
     return kstTime.toISOString().split('T')[0];
 }
 
+const seasonalHorizon = document.getElementById('seasonalHorizon');
+const seasonalPreview = document.getElementById('seasonalPreview');
+function canPreviewSeasonalEffects(user) {
+    return user?.emailVerified === true && user.email?.toLowerCase() === 'jkolpc@gmail.com';
+}
+const seasonalScenes = {
+    '12-19': 'busking',
+    '12-24': 'eve',
+    '12-25': 'christmas',
+    '12-31': 'sunset',
+    '01-01': 'sunrise'
+};
+function playSeasonalHorizon(scene) {
+    seasonalHorizon.replaceChildren();
+    seasonalHorizon.removeAttribute('data-scene');
+    if (!scene) return;
+    void seasonalHorizon.offsetWidth;
+    seasonalHorizon.dataset.scene = scene;
+    if (scene === 'sunset' || scene === 'sunrise') return;
+    const marks = scene === 'busking' ? ['♪', '♫', '✦'] : ['•', '✧', '·'];
+    for (let index = 0; index < 18; index++) {
+        const particle = document.createElement('span');
+        particle.textContent = marks[index % marks.length];
+        particle.style.setProperty('--particle-x', `${(index * 29) % 97 + 1}%`);
+        particle.style.setProperty('--particle-y', `${(index * 11) % 58 + 4}%`);
+        particle.style.setProperty('--particle-delay', `${(index * 137) % 1100}ms`);
+        seasonalHorizon.append(particle);
+    }
+}
+let scheduledSeasonalScene;
+function updateSeasonalHorizon() {
+    const scene = seasonalScenes[getTodayYYYYMMDD().slice(5)];
+    if (scene === scheduledSeasonalScene) return;
+    scheduledSeasonalScene = scene;
+    playSeasonalHorizon(scene);
+}
+seasonalPreview.addEventListener('click', event => {
+    const button = event.target.closest('button[data-preview-date]');
+    if (!button || !canPreviewSeasonalEffects(auth.currentUser)) return;
+    const scene = seasonalScenes[button.dataset.previewDate];
+    if (!scene) return;
+    seasonalPreview.open = false;
+    seasonalPreview.querySelector('summary').focus();
+    playSeasonalHorizon(scene);
+});
+updateSeasonalHorizon();
+window.addEventListener('pageshow', updateSeasonalHorizon);
+document.addEventListener('visibilitychange', updateSeasonalHorizon);
+setInterval(updateSeasonalHorizon, 60000);
+
 function getDateAfterDaysYYYYMMDD(days) {
     const now = new Date();
     const kstTime = new Date(now.getTime() + (9 * 60 * 60 * 1000) + (days * 24 * 60 * 60 * 1000));
@@ -2729,6 +2779,8 @@ function refreshAuthUI() {
 }
 
 onAuthStateChanged(auth, async (user) => {
+    seasonalPreview.hidden = !canPreviewSeasonalEffects(user);
+    if (seasonalPreview.hidden) seasonalPreview.open = false;
     if (resolveInitialFirebaseAuth) {
         resolveInitialFirebaseAuth(user || null);
         resolveInitialFirebaseAuth = null;
