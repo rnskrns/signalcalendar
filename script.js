@@ -837,9 +837,10 @@ function playSeasonalHorizon(scene) {
     const marks = scene === 'busking' ? ['♪', '♫', '✦'] : ['•', '✧', '·'];
     for (let index = 0; index < 32; index++) {
         const particle = document.createElement('span');
-        particle.textContent = marks[index % marks.length];
+        if (scene !== 'christmas') particle.textContent = marks[index % marks.length];
         particle.style.setProperty('--particle-x', `${(index * 29) % 97 + 1}%`);
         particle.style.setProperty('--particle-y', `${(index * 11) % 58 + 4}%`);
+        particle.style.setProperty('--particle-size', `${4 + (index * 7) % 6}px`);
         particle.style.setProperty('--particle-delay', `-${(index * 947) % 11000}ms`);
         particle.style.setProperty('--particle-duration', `${8 + index % 6}s`);
         seasonalHorizon.append(particle);
