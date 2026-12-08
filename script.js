@@ -835,27 +835,29 @@ function playSeasonalHorizon(scene) {
     seasonalHorizon.dataset.scene = scene;
     if (scene === 'sunset' || scene === 'sunrise') return;
     const marks = scene === 'busking' ? ['♪', '♫', '✦'] : ['•', '✧', '·'];
-    for (let index = 0; index < 18; index++) {
+    for (let index = 0; index < 32; index++) {
         const particle = document.createElement('span');
         particle.textContent = marks[index % marks.length];
         particle.style.setProperty('--particle-x', `${(index * 29) % 97 + 1}%`);
         particle.style.setProperty('--particle-y', `${(index * 11) % 58 + 4}%`);
-        particle.style.setProperty('--particle-delay', `${(index * 137) % 1100}ms`);
+        particle.style.setProperty('--particle-delay', `-${(index * 947) % 11000}ms`);
+        particle.style.setProperty('--particle-duration', `${8 + index % 6}s`);
         seasonalHorizon.append(particle);
     }
 }
 let scheduledSeasonalScene;
+let seasonalPreviewActive = false;
 function updateSeasonalHorizon() {
     const scene = seasonalScenes[getTodayYYYYMMDD().slice(5)];
     if (scene === scheduledSeasonalScene) return;
     scheduledSeasonalScene = scene;
-    playSeasonalHorizon(scene);
+    if (!seasonalPreviewActive) playSeasonalHorizon(scene);
 }
 seasonalPreview.addEventListener('click', event => {
-    const button = event.target.closest('button[data-preview-date]');
+    const button = event.target.closest('button[data-preview-date], button[data-preview-stop]');
     if (!button || !canPreviewSeasonalEffects(auth.currentUser)) return;
-    const scene = seasonalScenes[button.dataset.previewDate];
-    if (!scene) return;
+    seasonalPreviewActive = !button.hasAttribute('data-preview-stop');
+    const scene = seasonalPreviewActive ? seasonalScenes[button.dataset.previewDate] : scheduledSeasonalScene;
     seasonalPreview.open = false;
     seasonalPreview.querySelector('summary').focus();
     playSeasonalHorizon(scene);
@@ -2780,7 +2782,13 @@ function refreshAuthUI() {
 
 onAuthStateChanged(auth, async (user) => {
     seasonalPreview.hidden = !canPreviewSeasonalEffects(user);
-    if (seasonalPreview.hidden) seasonalPreview.open = false;
+    if (seasonalPreview.hidden) {
+        seasonalPreview.open = false;
+        if (seasonalPreviewActive) {
+            seasonalPreviewActive = false;
+            playSeasonalHorizon(scheduledSeasonalScene);
+        }
+    }
     if (resolveInitialFirebaseAuth) {
         resolveInitialFirebaseAuth(user || null);
         resolveInitialFirebaseAuth = null;

@@ -5313,14 +5313,12 @@ body:has(#mainContent.signal-cafe-page) {
 .seasonal-horizon {
     display: none;
     position: fixed;
-    inset-inline-end: 0;
-    bottom: 0;
-    width: min(100%, 510px);
-    height: clamp(100px, 17vw, 175px);
+    inset: auto 0 0;
+    height: clamp(200px, 36vh, 410px);
+    height: clamp(200px, 36svh, 410px);
     overflow: hidden;
     pointer-events: none;
     z-index: 1400;
-    mask-image: linear-gradient(to right, transparent, #000 47%);
 }
 .seasonal-preview {
     position: fixed;
@@ -5345,54 +5343,55 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
 }
 .seasonal-horizon[data-scene] {
     display: block;
-    background: radial-gradient(ellipse at 73% 100%, var(--horizon-glow), transparent 67%);
-    animation: seasonal-horizon-fade 5s ease both;
+    background: radial-gradient(ellipse at 50% 100%, var(--horizon-glow), transparent 72%);
 }
 .seasonal-horizon[data-scene="sunset"] {
-    --horizon-glow: #bc577e70;
+    --horizon-glow: #bc577e9c;
     --horizon-ridge: #6f4c6870;
     --sun-color: #ffbd87;
-    --sun-start: -23px;
-    --sun-end: 43px;
+    --sun-start: -62%;
+    --sun-end: 36%;
 }
 .seasonal-horizon[data-scene="sunrise"] {
-    --horizon-glow: #edaf6b85;
+    --horizon-glow: #edaf6ba8;
     --horizon-ridge: #63779575;
     --sun-color: #fff1cc;
-    --sun-start: 43px;
-    --sun-end: -23px;
+    --sun-start: 92%;
+    --sun-end: -49%;
 }
 html.dark-mode .seasonal-horizon[data-scene="sunset"] { --horizon-ridge: #21172d; }
 html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b40; }
 .seasonal-horizon:is([data-scene="sunset"], [data-scene="sunrise"])::before {
     content: '';
     position: absolute;
-    left: 73%;
-    bottom: 0;
-    width: clamp(35px, 6vw, 58px);
+    left: 50%;
+    bottom: 9%;
+    width: clamp(96px, 13vw, 250px);
     aspect-ratio: 1;
     border-radius: 50%;
     background: var(--sun-color);
-    box-shadow: 0 0 34px var(--horizon-glow);
-    animation: seasonal-sun-travel 3s cubic-bezier(.24,.61,.4,1) both;
+    box-shadow: 0 0 68px var(--horizon-glow);
+    transform: translate(-50%, var(--sun-end));
+    animation: seasonal-sun-travel 6s cubic-bezier(.24,.61,.4,1) both,
+               seasonal-sun-glow 16s ease-in-out 6s infinite alternate;
 }
 .seasonal-horizon:is([data-scene="sunset"], [data-scene="sunrise"])::after {
     content: '';
     position: absolute;
     inset: auto 0 0;
-    height: 28px;
+    height: clamp(44px, 8vh, 100px);
     background: var(--horizon-ridge);
     clip-path: polygon(0 69%, 23% 41%, 38% 64%, 60% 40%, 76% 49%, 91% 22%, 100% 33%, 100% 100%, 0 100%);
 }
 .seasonal-horizon:is([data-scene="busking"], [data-scene="eve"], [data-scene="christmas"]) {
     inset: 0 0 auto;
     width: 100%;
-    height: clamp(125px, 18vw, 215px);
-    mask-image: linear-gradient(#000 50%, transparent);
+    height: clamp(210px, 44vh, 500px);
+    mask-image: linear-gradient(#000 64%, transparent);
 }
 .seasonal-horizon[data-scene="busking"] {
     --particle-color: #ae3f3a;
-    --particle-travel: -38px;
+    --particle-travel: -95px;
     background: conic-gradient(from 140deg at 14% 0%, transparent 0deg, #e6a16460 16deg, transparent 34deg),
                 conic-gradient(from 182deg at 87% 0%, transparent 0deg, #cc536154 19deg, transparent 36deg);
 }
@@ -5413,26 +5412,26 @@ html.dark-mode .seasonal-horizon:is([data-scene="eve"], [data-scene="christmas"]
     left: var(--particle-x);
     top: var(--particle-y);
     color: var(--particle-color);
-    font-size: 13px;
+    font-size: clamp(14px, 1.35vw, 23px);
     line-height: 1;
-    animation: seasonal-particle-drift 3.8s ease-out var(--particle-delay) both;
+    animation: seasonal-particle-drift var(--particle-duration) linear var(--particle-delay) infinite;
 }
-.seasonal-horizon[data-scene="christmas"] span:nth-child(3n + 2) { color: #b79557; font-size: 16px; }
-.seasonal-horizon[data-scene="busking"] span { font-size: 16px; }
+.seasonal-horizon[data-scene="christmas"] span:nth-child(3n + 2) { color: #b79557; font-size: clamp(16px, 1.55vw, 27px); }
+.seasonal-horizon[data-scene="busking"] span { font-size: clamp(16px, 1.65vw, 28px); }
 @keyframes seasonal-particle-drift {
     0% { opacity: 0; transform: translateY(0); }
     24% { opacity: .8; }
     78% { opacity: .55; }
-    100% { opacity: 0; transform: translate(10px, var(--particle-travel, 56px)); }
+    100% { opacity: 0; transform: translate(24px, var(--particle-travel, 165px)); }
 }
 @keyframes seasonal-sun-travel {
     from { transform: translate(-50%, var(--sun-start)); }
     to { transform: translate(-50%, var(--sun-end)); }
 }
-@keyframes seasonal-horizon-fade {
-    0%, 100% { opacity: 0; }
-    12%, 72% { opacity: 1; }
+@keyframes seasonal-sun-glow {
+    from { box-shadow: 0 0 56px var(--horizon-glow); }
+    to { box-shadow: 0 0 96px var(--horizon-glow); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .seasonal-horizon[data-scene] { display: none; }
+    .seasonal-horizon[data-scene]::before, .seasonal-horizon span { animation: none; }
 }
