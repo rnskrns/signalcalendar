@@ -8233,7 +8233,7 @@ async function buildSoopGroupData(group) {
 window.copyUpOverlayLink = async function(button, event) {
     event.stopPropagation();
     if (!isAdmin || !loggedInUser) return;
-    const url = new URL('./up-overlay.html', location.href);
+    const url = new URL('https://signalupoverlay.vercel.app/up-overlay.html');
     url.hash = new URLSearchParams(button.dataset).toString();
     try {
         await navigator.clipboard.writeText(url.href);
