@@ -5343,9 +5343,15 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
     .seasonal-preview { bottom: calc(102px + env(safe-area-inset-bottom)); }
 }
 .seasonal-horizon[data-scene] {
-    --sun-position: 27%;
     display: block;
-    background: radial-gradient(ellipse at var(--sun-position) 100%, var(--horizon-glow), transparent 76%);
+}
+.seasonal-horizon:is([data-scene="sunset"], [data-scene="sunrise"]) {
+    --sun-position: clamp(64px, 9vw, 220px);
+    --sun-size: clamp(116px, 16vw, 300px);
+    --horizon-line: clamp(150px, 27vh, 315px);
+    inset: 0;
+    height: auto;
+    background: radial-gradient(ellipse 62% 42% at var(--sun-position) var(--horizon-line), var(--horizon-glow), transparent 100%);
 }
 .seasonal-horizon[data-scene="sunset"] {
     --horizon-glow: #be567bb8;
@@ -5367,8 +5373,8 @@ html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b4
     content: '';
     position: absolute;
     left: var(--sun-position);
-    bottom: 12%;
-    width: clamp(116px, 16vw, 300px);
+    top: calc(var(--horizon-line) - var(--sun-size) / 2);
+    width: var(--sun-size);
     aspect-ratio: 1;
     border-radius: 50%;
     background: var(--sun-color);
@@ -5380,10 +5386,10 @@ html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b4
 .seasonal-horizon:is([data-scene="sunset"], [data-scene="sunrise"])::after {
     content: '';
     position: absolute;
-    inset: auto 0 0;
-    height: clamp(44px, 8vh, 100px);
-    background: var(--horizon-ridge);
-    clip-path: polygon(0 69%, 23% 41%, 38% 64%, 60% 40%, 76% 49%, 91% 22%, 100% 33%, 100% 100%, 0 100%);
+    inset: calc(var(--horizon-line) - 14px) 0 auto;
+    height: clamp(130px, 34vh, 410px);
+    background: linear-gradient(to bottom, var(--horizon-ridge), transparent);
+    clip-path: polygon(0 5%, 8% 4%, 20% 9%, 40% 13%, 59% 10%, 79% 15%, 100% 9%, 100% 100%, 0 100%);
 }
 .seasonal-horizon:is([data-scene="busking"], [data-scene="eve"], [data-scene="christmas"]) {
     inset: 0;
@@ -5442,7 +5448,4 @@ html.dark-mode .seasonal-horizon:is([data-scene="eve"], [data-scene="christmas"]
 @media (prefers-reduced-motion: reduce) {
     .seasonal-horizon[data-scene]::before, .seasonal-horizon span { animation: none; }
     .seasonal-horizon[data-scene="christmas"] span { top: var(--particle-y); }
-}
-@media (max-width: 1050px) {
-    .seasonal-horizon[data-scene] { --sun-position: 31%; }
 }
