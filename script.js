@@ -821,6 +821,9 @@ function canPreviewSeasonalEffects(user) {
     return user?.emailVerified === true && user.email?.toLowerCase() === 'jkolpc@gmail.com';
 }
 const seasonalScenes = {
+    '12-16': 'busking',
+    '12-17': 'busking',
+    '12-18': 'busking',
     '12-19': 'busking',
     '12-24': 'eve',
     '12-25': 'christmas',
@@ -833,7 +836,12 @@ function playSeasonalHorizon(scene) {
     if (!scene) return;
     void seasonalHorizon.offsetWidth;
     seasonalHorizon.dataset.scene = scene;
-    if (scene === 'sunset' || scene === 'sunrise') return;
+    if (scene === 'sunset' || scene === 'sunrise') {
+        const sky = document.createElement('div');
+        sky.className = 'seasonal-sky';
+        seasonalHorizon.append(sky);
+        return;
+    }
     const marks = scene === 'busking' ? ['♪', '♫', '✦'] : ['•', '✧', '·'];
     for (let index = 0; index < 32; index++) {
         const particle = document.createElement('span');
