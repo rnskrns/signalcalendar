@@ -5355,14 +5355,14 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
 }
 .seasonal-horizon[data-scene="sunset"] {
     --horizon-glow: #be567bb8;
-    --horizon-ridge: #73536e9e;
+    --horizon-ridge: #997991;
     --sun-color: #ffbd87;
     --sun-start: -62%;
     --sun-end: 25%;
 }
 .seasonal-horizon[data-scene="sunrise"] {
     --horizon-glow: #e78f4bc2;
-    --horizon-ridge: #657b9a9e;
+    --horizon-ridge: #8093ac;
     --sun-color: #fff1cc;
     --sun-start: 92%;
     --sun-end: -49%;
@@ -5373,7 +5373,6 @@ html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b4
     position: absolute;
     inset: 0 0 auto;
     height: var(--horizon-line);
-    overflow: hidden;
 }
 .seasonal-sky::before {
     content: '';
@@ -5393,8 +5392,8 @@ html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b4
     content: '';
     position: absolute;
     inset: var(--horizon-line) 0 auto;
-    height: clamp(130px, 34vh, 410px);
-    background: linear-gradient(to bottom, var(--horizon-ridge), transparent);
+    height: calc(var(--sun-size) + clamp(70px, 14vh, 170px));
+    background: linear-gradient(to bottom, var(--horizon-ridge) 0 var(--sun-size), transparent);
     clip-path: polygon(0 0, 20% 0, 40% 8%, 59% 5%, 79% 10%, 100% 4%, 100% 100%, 0 100%);
 }
 .seasonal-horizon:is([data-scene="busking"], [data-scene="eve"], [data-scene="christmas"]) {
