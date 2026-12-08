@@ -5349,7 +5349,7 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
     --sun-position: clamp(64px, 9vw, 220px);
     --sun-size: clamp(116px, 16vw, 300px);
     --sun-path-height: clamp(150px, 27vh, 315px);
-    --horizon-line: 60%;
+    --horizon-line: 60vh;
     --sun-travel-time: 10s;
     inset: 0;
     height: auto;
@@ -5359,22 +5359,23 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
     --horizon-glow: #be567bb8;
     --horizon-ridge: #997991;
     --sun-color: #ffbd87;
-    --sun-start: -62%;
-    --sun-end: 25%;
+    --sun-start: calc(var(--sun-path-height) - var(--horizon-line) - 62%);
+    --sun-end: 52%;
 }
 .seasonal-horizon[data-scene="sunrise"] {
     --horizon-glow: #e78f4bc2;
     --horizon-ridge: #8093ac;
     --sun-color: #fff1cc;
-    --sun-start: 92%;
-    --sun-end: -49%;
+    --sun-start: 52%;
+    --sun-end: calc(var(--sun-path-height) - var(--horizon-line) - 49%);
 }
 html.dark-mode .seasonal-horizon[data-scene="sunset"] { --horizon-ridge: #21172d; }
 html.dark-mode .seasonal-horizon[data-scene="sunrise"] { --horizon-ridge: #202b40; }
 .seasonal-sky {
     position: absolute;
     inset: 0 0 auto;
-    height: var(--sun-path-height);
+    height: var(--horizon-line);
+    overflow: hidden;
 }
 .seasonal-sky::before {
     content: '';
