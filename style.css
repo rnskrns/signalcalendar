@@ -5349,7 +5349,7 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
     --sun-position: clamp(64px, 9vw, 220px);
     --sun-size: clamp(116px, 16vw, 300px);
     --sun-path-height: clamp(150px, 27vh, 315px);
-    --horizon-line: calc(var(--sun-path-height) + clamp(18px, 4vh, 48px));
+    --horizon-line: calc(var(--sun-path-height) + clamp(60px, 10vh, 120px));
     --sun-travel-time: 10s;
     inset: 0;
     height: auto;
