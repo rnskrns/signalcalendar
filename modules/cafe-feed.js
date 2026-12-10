@@ -40,6 +40,12 @@ function request(member, board, page, onConnectionDelay) {
     });
 }
 
+let refreshOpenedPosts;
+window.addEventListener('focus', () => refreshOpenedPosts?.());
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshOpenedPosts?.();
+});
+
 export function renderCafeFeed(container, member, navigation, canConfirm) {
     if (container.querySelector('.signal-cafe-feed')?.dataset.member === member) return;
     container.className = 'signal-centered-content signal-cafe-page w-full mx-auto pb-6';
@@ -89,6 +95,44 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     cards.className = 'signal-cafe-grid';
     let posts = [], generation = 0, loading = false, confirmed = new Set();
     let nextPage = 1, hasMore = true;
+    const openedPosts = new Map();
+    let checkingOpenedPosts = false;
+    refreshOpenedPosts = async () => {
+        if (!section.isConnected || document.hidden || loading || checkingOpenedPosts || !openedPosts.size) return;
+        const board = boardId;
+        const token = generation;
+        const entries = [...openedPosts];
+        openedPosts.clear();
+        const removed = new Set();
+        const pages = new Map();
+        function readPage(page) {
+            if (!pages.has(page)) pages.set(page, request(member, board, page));
+            return pages.get(page);
+        }
+        checkingOpenedPosts = true;
+        try {
+            for (const [id, page] of entries) {
+                const current = await readPage(page);
+                if (!Array.isArray(current?.posts) || current.posts.some(post => post.id === id)) continue;
+                // New or deleted articles can move a post to an adjacent page.
+                const neighbors = await Promise.all([
+                    ...(page > 1 ? [readPage(page - 1)] : []),
+                    ...(current.hasMore ? [readPage(page + 1)] : [])
+                ]);
+                if (neighbors.every(result => Array.isArray(result?.posts) && !result.posts.some(post => post.id === id))) {
+                    removed.add(id);
+                }
+            }
+            if (section.isConnected && generation === token && removed.size) {
+                posts = posts.filter(post => !removed.has(post.id));
+                applyFilters();
+            }
+        } catch {
+            // Keep the displayed results if rechecking fails.
+        } finally {
+            checkingOpenedPosts = false;
+        }
+    };
     const storageKey = () => `signal-cafe-confirmed:${member}:${boardId}`;
     function readConfirmed() {
         try {
@@ -138,6 +182,13 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             card.href = 'https://cafe.naver.com/restormy/' + post.id;
             card.target = '_blank';
             card.rel = 'noopener noreferrer';
+            function rememberPost() {
+                openedPosts.set(post.id, post.sourcePage);
+            }
+            card.addEventListener('click', rememberPost);
+            card.addEventListener('auxclick', event => {
+                if (event.button === 1) rememberPost();
+            });
             const thumb = document.createElement('div');
             thumb.className = 'signal-cafe-thumb';
             if (/^https:\/\/[^/]*\.pstatic\.net\//i.test(post.thumbnail)) {
@@ -177,6 +228,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         const token = ++generation;
         const selectedBoard = boardId;
         if (fresh) {
+            openedPosts.clear();
             posts = [];
             nextPage = 1;
             hasMore = true;
@@ -217,7 +269,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
                 status.textContent = loadingMessage;
                 for (const post of result.posts) {
                     if (selectedBoard === '44' && !['시그널', member].includes(post.heading)) continue;
-                    if (!posts.some(item => item.id === post.id)) posts.push(post);
+                    if (!posts.some(item => item.id === post.id)) posts.push({ ...post, sourcePage: nextPage });
                 }
                 updateHeadings();
                 paint();
@@ -228,6 +280,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             loading = false;
             more.hidden = !hasMore;
             status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
+            if (document.hasFocus()) refreshOpenedPosts?.();
         } catch (error) {
             if (token === generation && section.isConnected) {
                 loading = false;
