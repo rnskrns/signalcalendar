@@ -38,7 +38,7 @@
     <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css'>
     <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/uicons-bold-rounded/css/uicons-bold-rounded.css'>
     <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/uicons-brands/css/uicons-brands.css'>
-    <link rel="stylesheet" href="style.css?v=seasonal-horizon-travel">
+    <link rel="stylesheet" href="style.css?v=external-seasonal-backgrounds">
 
     <!-- 외부 리소스 렌더링 사전 연결 -->
     <link rel="preconnect" href="https://i.postimg.cc">
@@ -280,6 +280,7 @@
                     <button id="manageTabBtn_up" onclick="switchManageTab('up')" class="text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">업링크 관리</button>
                     <button id="manageTabBtn_dday" onclick="switchManageTab('dday')" class="text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">디데이 관리</button>
                     <button id="manageTabBtn_home" onclick="switchManageTab('home')" class="text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">홈 관리</button>
+                    <button id="manageTabBtn_background" type="button" onclick="switchManageTab('background')" class="hidden text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">배경 관리</button>
                     <button id="manageTabBtn_memberPage" onclick="switchManageTab('memberPage')" class="text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">개인 페이지 꾸미기</button>
                     <button id="manageTabBtn_info" onclick="switchManageTab('info')" class="text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">정보 관리</button>
                     <button id="manageTabBtn_update" onclick="switchManageTab('update')" class="text-left px-3 py-3 rounded-lg font-bold text-[14px] font-paperozi transition">업데이트 관리</button>
@@ -387,6 +388,19 @@
                             </div>
                             <div id="homeYoutubeCurrentInfo" class="text-xs text-gray-500 font-bold"></div>
                         </div>
+                    </div>
+                    <div id="manageTabPanel_background" class="hidden">
+                        <h3 class="text-lg font-bold mb-3">시즌 배경 이미지</h3>
+                        <p class="text-sm mb-4">외부 호스팅의 이미지 직접 주소를 입력하세요. 주소가 비어 있으면 그 날짜에는 기본 배경이 표시됩니다.</p>
+                        <form id="seasonalBackgroundForm" class="grid gap-3">
+                            <label>시크킹 · 12/16~19 <input name="busking" type="url" class="w-full border rounded-lg p-2" placeholder="https://…"></label>
+                            <label>크리스마스이브 · 12/24 <input name="eve" type="url" class="w-full border rounded-lg p-2" placeholder="https://…"></label>
+                            <label>크리스마스 · 12/25 <input name="christmas" type="url" class="w-full border rounded-lg p-2" placeholder="https://…"></label>
+                            <label>연말 · 12/31 <input name="year-end" type="url" class="w-full border rounded-lg p-2" placeholder="https://…"></label>
+                            <label>새해 첫날 · 1/1 <input name="new-year" type="url" class="w-full border rounded-lg p-2" placeholder="https://…"></label>
+                            <button type="submit" class="bg-[#5D4037] text-white rounded-lg p-2 font-bold">저장</button>
+                            <p role="status" class="text-sm"></p>
+                        </form>
                     </div>
                     <div id="manageTabPanel_memberPage" class="hidden">
                         <div class="admin-panel-heading"><small>MEMBER PAGE</small><h3>개인 페이지 꾸미기</h3><p>대표 이미지, 메뉴와 홈에 표시할 요소를 설정합니다.</p></div>
@@ -907,12 +921,12 @@
             <button type="button" data-preview-date="12-19">12/16~19 시크킹</button>
             <button type="button" data-preview-date="12-24">12/24 크리스마스이브</button>
             <button type="button" data-preview-date="12-25">12/25 크리스마스</button>
-            <button type="button" data-preview-date="12-31">12/31 일몰</button>
-            <button type="button" data-preview-date="01-01">1/1 일출</button>
+            <button type="button" data-preview-date="12-31">12/31 연말 막차</button>
+            <button type="button" data-preview-date="01-01">1/1 새해 첫날</button>
             <button type="button" data-preview-stop>미리보기 종료</button>
         </div>
     </details>
-    <script type="module" src="script.js?v=cafe-return-refresh"></script>
+    <script type="module" src="script.js?v=cafe-help-link"></script>
 
 </body>
 </html>

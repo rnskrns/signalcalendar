@@ -3,7 +3,7 @@ import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDo
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { renderCafeFeed } from "./modules/cafe-feed.js?v=16";
+import { renderCafeFeed } from "./modules/cafe-feed.js?v=17";
 
 // =========================================================================
 // SOOP 확장프로그램 로그인 연동
@@ -817,6 +817,9 @@ function getTodayYYYYMMDD() {
 
 const seasonalHorizon = document.getElementById('seasonalHorizon');
 const seasonalPreview = document.getElementById('seasonalPreview');
+const seasonalBackgroundForm = document.getElementById('seasonalBackgroundForm');
+let seasonalBackgroundUrls = {};
+let displayedSeasonalScene;
 function canPreviewSeasonalEffects(user) {
     return user?.emailVerified === true && user.email?.toLowerCase() === 'jkolpc@gmail.com';
 }
@@ -827,33 +830,73 @@ const seasonalScenes = {
     '12-19': 'busking',
     '12-24': 'eve',
     '12-25': 'christmas',
-    '12-31': 'sunset',
-    '01-01': 'sunrise'
+    '12-31': 'year-end',
+    '01-01': 'new-year'
 };
-function playSeasonalHorizon(scene) {
-    seasonalHorizon.replaceChildren();
-    seasonalHorizon.removeAttribute('data-scene');
-    if (!scene) return;
-    void seasonalHorizon.offsetWidth;
-    seasonalHorizon.dataset.scene = scene;
-    if (scene === 'sunset' || scene === 'sunrise') {
-        const sky = document.createElement('div');
-        sky.className = 'seasonal-sky';
-        seasonalHorizon.append(sky);
-        return;
-    }
-    const marks = scene === 'busking' ? ['♪', '♫', '✦'] : ['•', '✧', '·'];
-    for (let index = 0; index < 32; index++) {
-        const particle = document.createElement('span');
-        if (scene !== 'christmas') particle.textContent = marks[index % marks.length];
-        particle.style.setProperty('--particle-x', `${(index * 29) % 97 + 1}%`);
-        particle.style.setProperty('--particle-y', `${(index * 11) % 58 + 4}%`);
-        particle.style.setProperty('--particle-size', `${4 + (index * 7) % 6}px`);
-        particle.style.setProperty('--particle-delay', `-${(index * 947) % 11000}ms`);
-        particle.style.setProperty('--particle-duration', `${8 + index % 6}s`);
-        seasonalHorizon.append(particle);
+function externalSeasonalUrl(value) {
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && url.origin !== location.origin &&
+            url.hostname !== 'signalcalendar.vercel.app' && !url.username && !url.password ? url.href : '';
+    } catch {
+        return '';
     }
 }
+function playSeasonalHorizon(scene) {
+    displayedSeasonalScene = scene;
+    seasonalHorizon.replaceChildren();
+    seasonalHorizon.removeAttribute('data-scene');
+    const url = externalSeasonalUrl(seasonalBackgroundUrls[scene]);
+    if (!url) return;
+    seasonalHorizon.dataset.scene = scene;
+    const art = document.createElement('img');
+    art.className = 'seasonal-art';
+    art.alt = '';
+    art.referrerPolicy = 'no-referrer';
+    art.addEventListener('error', () => {
+        if (art.parentElement === seasonalHorizon) seasonalHorizon.removeAttribute('data-scene');
+    });
+    art.src = url;
+    seasonalHorizon.append(art);
+}
+function updateSeasonalBackgroundUrls(urls) {
+    const oldUrl = seasonalBackgroundUrls[displayedSeasonalScene];
+    seasonalBackgroundUrls = urls || {};
+    if (oldUrl !== seasonalBackgroundUrls[displayedSeasonalScene]) playSeasonalHorizon(displayedSeasonalScene);
+}
+function renderSeasonalBackgroundForm() {
+    for (const input of seasonalBackgroundForm.querySelectorAll('input')) {
+        input.value = externalSeasonalUrl(seasonalBackgroundUrls[input.name]);
+    }
+    seasonalBackgroundForm.querySelector('[role="status"]').textContent = '';
+}
+seasonalBackgroundForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!isGeneralAdminUser() || !auth.currentUser) return;
+    const status = seasonalBackgroundForm.querySelector('[role="status"]');
+    const urls = {};
+    for (const input of seasonalBackgroundForm.querySelectorAll('input')) {
+        const value = input.value.trim();
+        urls[input.name] = externalSeasonalUrl(value);
+        if (value && !urls[input.name]) {
+            status.textContent = '일정 사이트와 다른 도메인의 HTTPS 이미지 주소를 입력하세요.';
+            input.focus();
+            return;
+        }
+    }
+    const submit = seasonalBackgroundForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+        await setDoc(doc(db, 'meta', 'homeSettings'), { seasonalBackgrounds: urls }, { merge: true });
+        updateSeasonalBackgroundUrls(urls);
+        status.textContent = '배경 주소를 저장했습니다.';
+    } catch (error) {
+        console.error('시즌 배경 저장 실패:', error);
+        status.textContent = '저장하지 못했습니다. 잠시 후 다시 시도하세요.';
+    } finally {
+        submit.disabled = false;
+    }
+});
 let scheduledSeasonalScene;
 let seasonalPreviewActive = false;
 function updateSeasonalHorizon() {
@@ -865,8 +908,13 @@ function updateSeasonalHorizon() {
 seasonalPreview.addEventListener('click', event => {
     const button = event.target.closest('button[data-preview-date], button[data-preview-stop]');
     if (!button || !canPreviewSeasonalEffects(auth.currentUser)) return;
-    seasonalPreviewActive = !button.hasAttribute('data-preview-stop');
-    const scene = seasonalPreviewActive ? seasonalScenes[button.dataset.previewDate] : scheduledSeasonalScene;
+    const preview = !button.hasAttribute('data-preview-stop');
+    const scene = preview ? seasonalScenes[button.dataset.previewDate] : scheduledSeasonalScene;
+    if (preview && !externalSeasonalUrl(seasonalBackgroundUrls[scene])) {
+        showToast('관리 → 배경 관리에서 먼저 이미지 주소를 저장해 주세요.');
+        return;
+    }
+    seasonalPreviewActive = preview;
     seasonalPreview.open = false;
     seasonalPreview.querySelector('summary').focus();
     playSeasonalHorizon(scene);
@@ -2912,6 +2960,7 @@ async function finalizeUserLogin(user, existingData) {
 
 function openManageModal(tab = 'link') {
     if (!isAdmin || !loggedInUser) return;
+    document.getElementById('manageTabBtn_background').classList.toggle('hidden', !isGeneralAdminUser());
     renderLinkManagePanel();
     renderUpLinkManagePanel();
     renderDdayManagePanel();
@@ -2938,9 +2987,12 @@ function closeManageModal() {
 }
 
 function switchManageTab(tab) {
+    if (tab === 'background' && !isGeneralAdminUser()) return;
     const panels = { link: document.getElementById('manageTabPanel_link'), up: document.getElementById('manageTabPanel_up'), dday: document.getElementById('manageTabPanel_dday'), home: document.getElementById('manageTabPanel_home'), memberPage: document.getElementById('manageTabPanel_memberPage'), info: document.getElementById('manageTabPanel_info'), update: document.getElementById('manageTabPanel_update') };
     const btns = { link: document.getElementById('manageTabBtn_link'), up: document.getElementById('manageTabBtn_up'), dday: document.getElementById('manageTabBtn_dday'), home: document.getElementById('manageTabBtn_home'), memberPage: document.getElementById('manageTabBtn_memberPage'), info: document.getElementById('manageTabBtn_info'), update: document.getElementById('manageTabBtn_update') };
     
+    panels.background = document.getElementById('manageTabPanel_background');
+    btns.background = document.getElementById('manageTabBtn_background');
     Object.keys(panels).forEach(key => {
         if (!panels[key] || !btns[key]) return;
         const active = key === tab;
@@ -2952,6 +3004,7 @@ function switchManageTab(tab) {
         btns[key].classList.toggle('is-active', active);
     });
     if (tab === 'memberPage') renderMemberPageManagePanel();
+    if (tab === 'background') renderSeasonalBackgroundForm();
 }
 
 function getLoggedInMemberAdmin() {
@@ -3872,6 +3925,7 @@ async function loadHomeSettingsFromFirebase() {
         const data = snap.exists() ? snap.data() : {};
         homeYoutubeUrl = data.youtubeUrl || '';
         ddayBgImageUrl = data.ddayBgImage || '';
+        updateSeasonalBackgroundUrls(data.seasonalBackgrounds);
     } catch (e) { console.error('홈 설정 로드 실패:', e); homeYoutubeUrl = ''; ddayBgImageUrl = ''; }
     renderHomeYoutubeBox();
     renderHomeDdayBox();
