@@ -820,9 +820,6 @@ const seasonalPreview = document.getElementById('seasonalPreview');
 const seasonalBackgroundForm = document.getElementById('seasonalBackgroundForm');
 let seasonalBackgroundUrls = {};
 let displayedSeasonalScene;
-function canPreviewSeasonalEffects(user) {
-    return user?.emailVerified === true && user.email?.toLowerCase() === 'jkolpc@gmail.com';
-}
 const seasonalScenes = {
     '12-16': 'busking',
     '12-17': 'busking',
@@ -907,7 +904,7 @@ function updateSeasonalHorizon() {
 }
 seasonalPreview.addEventListener('click', event => {
     const button = event.target.closest('button[data-preview-date], button[data-preview-stop]');
-    if (!button || !canPreviewSeasonalEffects(auth.currentUser)) return;
+    if (!button || !isAdmin || !loggedInUser) return;
     const preview = !button.hasAttribute('data-preview-stop');
     const scene = preview ? seasonalScenes[button.dataset.previewDate] : scheduledSeasonalScene;
     if (preview && !externalSeasonalUrl(seasonalBackgroundUrls[scene])) {
@@ -2819,6 +2816,14 @@ function refreshAuthUI() {
     const desktopContainer = document.getElementById('desktopAuthContainer');
     const mobileContainer = document.getElementById('mobileAuthContainer');
 
+    seasonalPreview.hidden = !isAdmin || !loggedInUser;
+    if (seasonalPreview.hidden) {
+        seasonalPreview.open = false;
+        if (seasonalPreviewActive) {
+            seasonalPreviewActive = false;
+            playSeasonalHorizon(scheduledSeasonalScene);
+        }
+    }
     document.body.classList.toggle('admin-mode', !!(isAdmin && loggedInUser));
     document.body.classList.toggle('general-admin-mode', isGeneralAdminUser());
     document.getElementById('inquiryNotifTab')?.classList.toggle('hidden', !isGeneralAdminUser());
@@ -2838,14 +2843,6 @@ function refreshAuthUI() {
 }
 
 onAuthStateChanged(auth, async (user) => {
-    seasonalPreview.hidden = !canPreviewSeasonalEffects(user);
-    if (seasonalPreview.hidden) {
-        seasonalPreview.open = false;
-        if (seasonalPreviewActive) {
-            seasonalPreviewActive = false;
-            playSeasonalHorizon(scheduledSeasonalScene);
-        }
-    }
     if (resolveInitialFirebaseAuth) {
         resolveInitialFirebaseAuth(user || null);
         resolveInitialFirebaseAuth = null;
