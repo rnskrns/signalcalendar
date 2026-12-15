@@ -5311,6 +5311,17 @@ body:has(#mainContent.signal-cafe-page) {
 .signal-cafe-card-body > strong { font-size: 15px; line-height: 1.4; }
 
 body:has(.seasonal-horizon[data-scene]) { isolation: isolate; }
+html:not(.dark-mode) body:has(.seasonal-horizon[data-scene]) .signal-today-section > header .signal-home-date-label {
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: #fffaf6;
+    color: #382b28;
+    line-height: 1.15;
+}
 .seasonal-horizon {
     display: none;
     position: fixed;
