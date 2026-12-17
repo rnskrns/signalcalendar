@@ -40,6 +40,60 @@ function request(member, board, page, onConnectionDelay) {
     });
 }
 
+const PERIODS = [
+    ['week', '1주'], ['month', '1개월'], ['quarter', '3개월'],
+    ['half', '6개월'], ['year', '1년'], ['custom', '직접입력']
+];
+const MAX_PAGES_PER_LOAD = 40;
+
+function startOfDay(date) {
+    const next = new Date(date);
+    next.setHours(0, 0, 0, 0);
+    return next;
+}
+function endOfDay(date) {
+    const next = new Date(date);
+    next.setHours(23, 59, 59, 999);
+    return next;
+}
+function periodStart(period, now = new Date()) {
+    const date = startOfDay(now);
+    if (period === 'week') date.setDate(date.getDate() - 7);
+    else if (period === 'month') date.setMonth(date.getMonth() - 1);
+    else if (period === 'quarter') date.setMonth(date.getMonth() - 3);
+    else if (period === 'half') date.setMonth(date.getMonth() - 6);
+    else if (period === 'year') date.setFullYear(date.getFullYear() - 1);
+    return date;
+}
+function toDateInputValue(date) {
+    const pad = value => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+function fromDateInputValue(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+    return match ? new Date(+match[1], +match[2] - 1, +match[3]) : null;
+}
+// 글 작성 시각을 ms 로 변환한다. 해석할 수 없으면 null.
+function parsePostTime(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value < 1e12 ? value * 1000 : value;
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    if (!text) return null;
+    let match = /^(\d{1,2}):(\d{2})$/.exec(text);
+    if (match) {
+        const date = new Date();
+        date.setHours(+match[1], +match[2], 0, 0);
+        return date.getTime();
+    }
+    match = /^(\d{2}|\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})\.?(?:\s+(\d{1,2}):(\d{2}))?/.exec(text);
+    if (match) {
+        const year = match[1].length === 2 ? 2000 + +match[1] : +match[1];
+        return new Date(year, +match[2] - 1, +match[3], +(match[4] || 0), +(match[5] || 0)).getTime();
+    }
+    const parsed = Date.parse(text);
+    return Number.isNaN(parsed) ? null : parsed;
+}
+
 let refreshOpenedPosts;
 window.addEventListener('focus', () => refreshOpenedPosts?.());
 document.addEventListener('visibilitychange', () => {
@@ -75,6 +129,69 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         button.textContent = label;
         controls.append(button);
     }
+    // 정렬 / 기간 컨트롤 (오른쪽)
+    const range = document.createElement('div');
+    range.className = 'signal-cafe-range';
+    const sortSelect = document.createElement('select');
+    sortSelect.setAttribute('aria-label', '정렬');
+    sortSelect.append(new Option('오래된 순', 'asc'), new Option('최신 순', 'desc'));
+    sortSelect.value = 'asc';
+    const periodGroup = document.createElement('div');
+    periodGroup.className = 'signal-cafe-periods';
+    periodGroup.setAttribute('role', 'group');
+    periodGroup.setAttribute('aria-label', '불러올 기간');
+    const customRow = document.createElement('div');
+    customRow.className = 'signal-cafe-custom';
+    customRow.hidden = true;
+    const customStart = document.createElement('input');
+    const customEnd = document.createElement('input');
+    for (const [input, label] of [[customStart, '시작일'], [customEnd, '종료일']]) {
+        input.type = 'date';
+        input.setAttribute('aria-label', label);
+        input.max = toDateInputValue(new Date());
+    }
+    customRow.append(customStart, '~', customEnd);
+    range.append(periodGroup, sortSelect, customRow);
+    controls.append(range);
+    let period = 'month';
+    let sortOrder = 'asc';
+    customStart.value = toDateInputValue(periodStart('month'));
+    customEnd.value = toDateInputValue(new Date());
+    function getRange() {
+        if (period === 'custom') {
+            let start = fromDateInputValue(customStart.value);
+            let end = fromDateInputValue(customEnd.value);
+            if (start && end && start > end) [start, end] = [end, start];
+            return {
+                start: startOfDay(start || periodStart('month')).getTime(),
+                end: endOfDay(end || new Date()).getTime()
+            };
+        }
+        return { start: periodStart(period).getTime(), end: Infinity };
+    }
+    for (const [key, label] of PERIODS) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'signal-cafe-action';
+        button.dataset.period = key;
+        button.textContent = label;
+        button.setAttribute('aria-pressed', String(key === period));
+        button.onclick = () => {
+            if (key === period) return;
+            period = key;
+            for (const option of periodGroup.children) {
+                option.setAttribute('aria-pressed', String(option.dataset.period === key));
+            }
+            customRow.hidden = key !== 'custom';
+            onRangeChange();
+        };
+        periodGroup.append(button);
+    }
+    for (const input of [customStart, customEnd]) input.addEventListener('change', () => onRangeChange());
+    sortSelect.addEventListener('change', () => {
+        sortOrder = sortSelect.value;
+        paint();
+    });
     for (const [id, name] of boardNames) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -95,6 +212,10 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     cards.className = 'signal-cafe-grid';
     let posts = [], generation = 0, loading = false, confirmed = new Set();
     let nextPage = 1, hasMore = true;
+    let seq = 0, frontier = null;
+    const postTime = post => post.timeMs;
+    // 마지막으로 읽은 페이지의 가장 새 글이 기간 시작일보다 오래됐으면 더 읽을 필요가 없다.
+    const isCovered = () => frontier !== null && frontier < getRange().start;
     const openedPosts = new Map();
     let checkingOpenedPosts = false;
     refreshOpenedPosts = async () => {
@@ -157,9 +278,19 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
     const searchText = value => String(value ?? '').normalize('NFC').toLocaleLowerCase('ko');
     const visiblePosts = () => {
         const query = searchText(search.value.trim());
-        return posts.filter(post =>
-            /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value) &&
-            (!query || searchText(post.title).includes(query) || searchText(post.writer).includes(query)));
+        const { start, end } = getRange();
+        const direction = sortOrder === 'asc' ? 1 : -1;
+        return posts.filter(post => {
+            const time = postTime(post);
+            return /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value) &&
+                (time === null || (time >= start && time <= end)) &&
+                (!query || searchText(post.title).includes(query) || searchText(post.writer).includes(query));
+        }).sort((a, b) => {
+            const timeA = postTime(a), timeB = postTime(b);
+            if (timeA !== null && timeB !== null && timeA !== timeB) return (timeA - timeB) * direction;
+            // 서버는 최신 글부터 내려주므로 seq 가 클수록 오래된 글이다.
+            return (b.seq - a.seq) * direction;
+        });
     };
     function updateHeadings(selected = heading.value) {
         const values = new Set(boardId === '44' ? ['시그널', member] :
@@ -217,7 +348,8 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             const mark = document.createElement('button');
             mark.type = 'button';
             mark.className = 'signal-cafe-action signal-cafe-confirm signal-cafe-admin';
-            mark.textContent = '확인';
+            mark.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+            mark.title = '확인 (목록에서 숨기기)';
             mark.setAttribute('aria-label', post.title + ' 확인');
             mark.onclick = () => saveConfirmed(new Set([...confirmed, post.id]));
             item.append(card, mark);
@@ -232,10 +364,11 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             posts = [];
             nextPage = 1;
             hasMore = true;
+            seq = 0;
+            frontier = null;
             confirmed = readConfirmed();
             updateHeadings('');
         }
-        const existingIds = new Set(posts.map(post => post.id));
         loading = true;
         more.hidden = true;
         paint();
@@ -262,24 +395,32 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             status.replaceChildren(notice);
         }
         try {
-            for (let batch = 0; batch < 5 && hasMore; batch++) {
+            // 최신 글부터 내려오므로, 선택한 기간의 시작일을 지날 때까지 페이지를 읽는다.
+            let pagesRead = 0;
+            while (hasMore && !isCovered() && pagesRead < MAX_PAGES_PER_LOAD) {
                 const result = await request(member, selectedBoard, nextPage, showInstallLink);
                 if (token !== generation || !section.isConnected) return;
                 if (!Array.isArray(result?.posts)) throw new Error(result?.error || '카페 응답을 읽을 수 없어요.');
                 status.textContent = loadingMessage;
+                let newest = null;
                 for (const post of result.posts) {
+                    const timeMs = parsePostTime(post.time);
+                    if (timeMs !== null && (newest === null || timeMs > newest)) newest = timeMs;
                     if (selectedBoard === '44' && !['시그널', member].includes(post.heading)) continue;
-                    if (!posts.some(item => item.id === post.id)) posts.push({ ...post, sourcePage: nextPage });
+                    if (!posts.some(item => item.id === post.id)) {
+                        posts.push({ ...post, sourcePage: nextPage, seq: seq++, timeMs });
+                    }
                 }
+                frontier = newest;
                 updateHeadings();
                 paint();
                 nextPage++;
                 hasMore = Boolean(result.hasMore);
-                if (!fresh && visiblePosts().filter(post => !existingIds.has(post.id)).length >= 10) break;
+                pagesRead++;
             }
             loading = false;
-            more.hidden = !hasMore;
-            status.textContent = cards.childElementCount ? '' : '표시할 미반응 글이 없어요.';
+            more.hidden = !(hasMore && !isCovered());
+            status.textContent = cards.childElementCount ? '' : '선택한 기간에 표시할 미반응 글이 없어요.';
             if (document.hasFocus()) refreshOpenedPosts?.();
         } catch (error) {
             if (token === generation && section.isConnected) {
@@ -287,6 +428,19 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
                 more.hidden = false;
                 status.textContent = error.message;
                 if (error.code === 'SIGNAL_EXTENSION_UNAVAILABLE') showInstallLink();
+            }
+        }
+    }
+    // 기간이 바뀌면 이미 읽은 글은 걸러서 보여주고, 더 과거가 필요하면 이어서 불러온다.
+    function onRangeChange() {
+        paint();
+        if (loading) return;
+        if (hasMore && !isCovered()) {
+            load();
+        } else {
+            more.hidden = true;
+            if (!status.querySelector('.signal-cafe-install')) {
+                status.textContent = cards.childElementCount ? '' : '선택한 기간에 표시할 미반응 글이 없어요.';
             }
         }
     }
