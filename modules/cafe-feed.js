@@ -151,6 +151,31 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         input.max = toDateInputValue(new Date());
     }
     customRow.append(customStart, '~', customEnd);
+    // 기간 버튼: 현재 기간만 보이는 토글 + 옆으로 열리고 접히는 옵션 묶음
+    const periodToggle = document.createElement('button');
+    periodToggle.type = 'button';
+    periodToggle.className = 'signal-cafe-action signal-cafe-period-toggle';
+    periodToggle.setAttribute('aria-expanded', 'false');
+    periodToggle.title = '불러올 기간 선택';
+    const periodLabel = document.createElement('span');
+    periodToggle.append('기간 ', periodLabel);
+    periodToggle.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
+    const periodOptions = document.createElement('div');
+    periodOptions.className = 'signal-cafe-period-options';
+    periodOptions.inert = true;
+    periodGroup.append(periodToggle, periodOptions);
+    function setPeriodOpen(open) {
+        periodOptions.classList.toggle('is-open', open);
+        periodOptions.inert = !open;
+        periodToggle.setAttribute('aria-expanded', String(open));
+    }
+    periodToggle.onclick = () => setPeriodOpen(periodToggle.getAttribute('aria-expanded') !== 'true');
+    periodGroup.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            setPeriodOpen(false);
+            periodToggle.focus();
+        }
+    });
     range.append(periodGroup, sortSelect, customRow);
     controls.append(range);
     let period = 'month';
@@ -177,16 +202,19 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         button.textContent = label;
         button.setAttribute('aria-pressed', String(key === period));
         button.onclick = () => {
+            setPeriodOpen(false);
             if (key === period) return;
             period = key;
-            for (const option of periodGroup.children) {
+            for (const option of periodOptions.children) {
                 option.setAttribute('aria-pressed', String(option.dataset.period === key));
             }
+            periodLabel.textContent = label;
             customRow.hidden = key !== 'custom';
             onRangeChange();
         };
-        periodGroup.append(button);
+        periodOptions.append(button);
     }
+    periodLabel.textContent = PERIODS.find(([key]) => key === period)[1];
     for (const input of [customStart, customEnd]) input.addEventListener('change', () => onRangeChange());
     sortSelect.addEventListener('change', () => {
         sortOrder = sortSelect.value;

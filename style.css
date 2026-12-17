@@ -5318,8 +5318,30 @@ body:not(.admin-mode) .signal-cafe-admin { display: none !important; }
     gap: 8px;
     margin-inline-start: auto;
 }
-.signal-cafe-periods { display: flex; flex-wrap: wrap; gap: 6px; }
+.signal-cafe-periods { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 .signal-cafe-periods button { padding: 6px 10px; cursor: pointer; }
+.signal-cafe-period-toggle { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.signal-cafe-period-toggle svg { transition: transform .2s ease; }
+.signal-cafe-period-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.signal-cafe-period-options {
+    display: flex;
+    gap: 6px;
+    max-width: 0;
+    margin-left: -6px;
+    overflow: hidden;
+    opacity: 0;
+    white-space: nowrap;
+    transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease;
+}
+.signal-cafe-period-options.is-open { max-width: 560px; margin-left: 0; opacity: 1; }
+@media (max-width: 640px) {
+    .signal-cafe-periods { flex-wrap: wrap; }
+    .signal-cafe-period-options { flex-wrap: wrap; white-space: normal; }
+    .signal-cafe-period-options.is-open { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .signal-cafe-period-options, .signal-cafe-period-toggle svg { transition: none; }
+}
 .signal-cafe-custom {
     display: flex;
     flex: 0 0 100%;
