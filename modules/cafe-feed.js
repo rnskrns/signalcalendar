@@ -103,23 +103,24 @@ document.addEventListener('visibilitychange', () => {
 export function renderCafeFeed(container, member, navigation, canConfirm) {
     if (container.querySelector('.signal-cafe-feed')?.dataset.member === member) return;
     container.className = 'signal-centered-content signal-cafe-page w-full mx-auto pb-6';
-    container.innerHTML = navigation + '<section class="signal-cafe-feed p-5"><header class="signal-cafe-header"><div class="flex flex-wrap items-center gap-3"><h2 class="text-2xl font-bold">놓친 글 모아보기</h2><a class="signal-cafe-action" href="https://naver.me/xuFjYjiE" target="_blank" rel="noopener noreferrer">설명</a></div><input class="signal-cafe-search" type="search" aria-label="제목 또는 닉네임 검색" placeholder="제목 또는 닉네임 검색"></header><div class="signal-cafe-boards" role="group" aria-label="게시판"></div><div class="flex gap-3 my-4"><select aria-label="말머리"></select><output class="signal-cafe-count" aria-live="polite"></output></div><p role="status"></p><div class="grid gap-3"></div><button type="button" class="mt-4 border rounded-lg p-2" hidden>더 보기</button></section>';
+    container.innerHTML = navigation + '<div class="signal-cafe-layout"><aside class="signal-cafe-index" aria-label="게시판"><header><strong>게시판</strong><i class="fi fi-rr-list" aria-hidden="true"></i></header><div class="calendar-index-options" role="group" aria-label="게시판"></div></aside><section class="signal-cafe-feed p-5"><header class="signal-cafe-header"><div class="flex flex-wrap items-center gap-3"><h2 class="text-2xl font-bold">놓친 글 모아보기</h2><a class="signal-cafe-action" href="https://naver.me/xuFjYjiE" target="_blank" rel="noopener noreferrer">설명</a></div><input class="signal-cafe-search" type="search" aria-label="제목 또는 닉네임 검색" placeholder="제목 또는 닉네임 검색"></header><div class="signal-cafe-tabs" role="tablist" aria-label="말머리"></div><div class="signal-cafe-controls flex gap-3 my-4"><output class="signal-cafe-count" aria-live="polite"></output></div><p role="status"></p><div class="grid gap-3"></div><button type="button" class="mt-4 border rounded-lg p-2" hidden>더 보기</button></section></div>';
     const section = container.querySelector('.signal-cafe-feed');
     section.dataset.member = member;
-    const heading = section.querySelector('select');
+    const tabs = section.querySelector('.signal-cafe-tabs');
+    let headingValue = '', tabsKey = '';
     const search = section.querySelector('input[type="search"]');
     const count = section.querySelector('output');
     const countValue = document.createElement('strong');
     count.title = '현재 표시 중인 미반응 글 개수';
     count.append('미반응 글 ', countValue);
-    const boardGroup = section.querySelector('.signal-cafe-boards');
+    const boardGroup = container.querySelector('.signal-cafe-index .calendar-index-options');
     const boardNames = new Map([dedicated[member], ['24','시그널 핫클립'], ['70','꺼억'], ['44','AI그림']]);
     let boardId = dedicated[member][0];
     const status = section.querySelector('[role=status]');
     const cards = status.nextElementSibling;
     const more = cards.nextElementSibling;
     more.className = 'signal-cafe-action signal-cafe-more';
-    const controls = heading.parentElement;
+    const controls = section.querySelector('.signal-cafe-controls');
     controls.style.flexWrap = 'wrap';
     const all = document.createElement('button');
     const reset = document.createElement('button');
@@ -220,18 +221,28 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         sortOrder = sortSelect.value;
         paint();
     });
+    // 게시판 선택: 월간 일정의 일정 필터처럼 왼쪽 패널에서 하나씩 고른다.
+    const boardColors = { '24': '#f59e0b', '70': '#43a047', '44': '#8e6bd8' };
     for (const [id, name] of boardNames) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'signal-cafe-action';
+        button.className = 'calendar-index-option' + (id === boardId ? ' is-active' : '');
+        button.style.setProperty('--index-color', boardColors[id] || 'var(--page-accent, #1e88e5)');
         button.dataset.board = id;
-        button.textContent = name;
         button.setAttribute('aria-pressed', String(id === boardId));
+        const dot = document.createElement('i');
+        const label = document.createElement('span');
+        label.textContent = name;
+        const check = document.createElement('b');
+        check.className = 'fi fi-rr-check';
+        button.append(dot, label, check);
         button.onclick = () => {
             if (id === boardId) return;
             boardId = id;
             for (const option of boardGroup.children) {
-                option.setAttribute('aria-pressed', String(option.dataset.board === id));
+                const active = option.dataset.board === id;
+                option.setAttribute('aria-pressed', String(active));
+                option.classList.toggle('is-active', active);
             }
             load(true);
         };
@@ -310,7 +321,7 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
         const direction = sortOrder === 'asc' ? 1 : -1;
         return posts.filter(post => {
             const time = postTime(post);
-            return /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!heading.value || post.heading === heading.value) &&
+            return /^\d+$/.test(post.id) && !confirmed.has(post.id) && (!headingValue || post.heading === headingValue) &&
                 (time === null || (time >= start && time <= end)) &&
                 (!query || searchText(post.title).includes(query) || searchText(post.writer).includes(query));
         }).sort((a, b) => {
@@ -320,12 +331,31 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             return (b.seq - a.seq) * direction;
         });
     };
-    function updateHeadings(selected = heading.value) {
-        const values = new Set(boardId === '44' ? ['시그널', member] :
-            [...(boardHeadings[boardId] || []), ...posts.map(post => post.heading).filter(Boolean)]);
-        heading.replaceChildren(new Option('전체', ''),
-            ...[...values].map(value => new Option(value, value)));
-        heading.value = values.has(selected) ? selected : '';
+    function syncTabs() {
+        for (const tab of tabs.children) {
+            const active = tab.dataset.heading === headingValue;
+            tab.setAttribute('aria-selected', String(active));
+            tab.tabIndex = active ? 0 : -1;
+        }
+    }
+    function updateHeadings(selected = headingValue) {
+        const values = [...new Set(boardId === '44' ? ['시그널', member] :
+            [...(boardHeadings[boardId] || []), ...posts.map(post => post.heading).filter(Boolean)])];
+        headingValue = values.includes(selected) ? selected : '';
+        const key = values.join('\u0000');
+        if (key !== tabsKey) {
+            tabsKey = key;
+            tabs.replaceChildren(...['', ...values].map(value => {
+                const tab = document.createElement('button');
+                tab.type = 'button';
+                tab.className = 'signal-cafe-tab';
+                tab.setAttribute('role', 'tab');
+                tab.dataset.heading = value;
+                tab.textContent = value || '전체';
+                return tab;
+            }));
+        }
+        syncTabs();
     }
     function paint() {
         cards.replaceChildren();
@@ -478,7 +508,28 @@ export function renderCafeFeed(container, member, navigation, canConfirm) {
             status.textContent = cards.childElementCount ? '' : '현재 조건에 맞는 미반응 글이 없어요.';
         }
     }
-    heading.addEventListener('change', applyFilters);
+    tabs.addEventListener('click', event => {
+        const tab = event.target.closest('[role="tab"]');
+        if (!tab || tab.dataset.heading === headingValue) return;
+        headingValue = tab.dataset.heading;
+        syncTabs();
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        applyFilters();
+    });
+    tabs.addEventListener('keydown', event => {
+        const list = [...tabs.children];
+        const index = list.indexOf(document.activeElement);
+        if (index < 0) return;
+        let next;
+        if (event.key === 'ArrowRight') next = (index + 1) % list.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + list.length) % list.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = list.length - 1;
+        else return;
+        event.preventDefault();
+        list[next].focus();
+        list[next].click();
+    });
     search.addEventListener('input', applyFilters);
     all.onclick = () => saveConfirmed(new Set([...confirmed, ...visiblePosts().map(post => post.id)]));
     reset.onclick = () => saveConfirmed(new Set());
