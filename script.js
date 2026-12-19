@@ -915,9 +915,8 @@ seasonalPreview.addEventListener('click', event => {
         return;
     }
     seasonalPreviewActive = preview;
-    seasonalPreview.open = false;
-    seasonalPreview.querySelector('summary').focus();
     playSeasonalHorizon(scene);
+    showToast(preview ? '효과 미리보기 중입니다. 관리 창을 닫으면 볼 수 있어요.' : '미리보기를 종료했습니다.');
 });
 updateSeasonalHorizon();
 window.addEventListener('pageshow', updateSeasonalHorizon);
@@ -2840,7 +2839,6 @@ function refreshAuthUI() {
 onAuthStateChanged(auth, async (user) => {
     seasonalPreview.hidden = !canPreviewSeasonalEffects(user);
     if (seasonalPreview.hidden) {
-        seasonalPreview.open = false;
         if (seasonalPreviewActive) {
             seasonalPreviewActive = false;
             playSeasonalHorizon(scheduledSeasonalScene);

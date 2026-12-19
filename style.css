@@ -5481,26 +5481,18 @@ html:not(.dark-mode) body:has(.seasonal-horizon[data-scene]) .signal-today-secti
     z-index: -1;
 }
 .seasonal-preview {
-    position: fixed;
-    inset-inline-start: 16px;
-    bottom: 16px;
-    z-index: 1800;
-    width: max-content;
-    max-width: calc(100% - 32px);
+    margin-top: 20px;
+    padding: 14px;
     color: #473431;
     background: #fffaf7;
     border: 1px solid #ded4cf;
     border-radius: 12px;
-    box-shadow: 0 8px 24px #0002;
 }
-.seasonal-preview summary { cursor: pointer; padding: 9px 12px; font-weight: 800; }
-.seasonal-preview > div { display: grid; gap: 2px; padding: 0 6px 6px; }
-.seasonal-preview button { padding: 8px; text-align: start; border-radius: 6px; }
+.seasonal-preview[hidden] { display: none; }
+.seasonal-preview > div { display: grid; gap: 2px; }
+.seasonal-preview button { padding: 8px; text-align: start; border-radius: 6px; font-weight: 700; }
 .seasonal-preview button:hover { background: #ebdad357; }
 html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-color: #484049; }
-@media (max-width: 1050px) {
-    .seasonal-preview { bottom: calc(102px + env(safe-area-inset-bottom)); }
-}
 .seasonal-horizon[data-scene] { display: block; }
 .seasonal-horizon > .seasonal-art {
     position: absolute;
