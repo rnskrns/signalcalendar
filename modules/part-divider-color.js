@@ -97,6 +97,7 @@ export function partDividerColorRules(lines) {
 
 export function partDividerColorParts(lines, rules) {
     const names = new Map(rules.map(rule => [rule.color, rule.name]));
+
     const aliases = new Map();
     const variants = color => color.startsWith('light-dark(') ? color.slice(11, -1).split(', ') : [color];
     for (const rule of rules) {
@@ -116,8 +117,7 @@ export function partDividerColorParts(lines, rules) {
         let first = true;
         for (const run of line) {
             if (!run.text.trim()) continue;
-            const name = resolveName(run.color);
-            if (!name) throw new Error('규칙과 일치하지 않는 가사 색상: ' + (run.color || '색상 없음'));
+            const name = resolveName(run.color) || 'ALL';
             const previous = parts.at(-1);
             if (previous && previous.name === name) previous.text += (first ? '\n' : '') + run.text;
             else parts.push({ name, text: run.text });
