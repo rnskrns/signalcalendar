@@ -22,10 +22,9 @@
         };
     </script>
     
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/icons/favicon-32.png?v=2">
-    <link rel="icon" type="image/png" sizes="16x16" href="/images/icons/favicon-16.png?v=2">
-    <link rel="shortcut icon" href="/images/icons/favicon.ico?v=2">
-    <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/apple-touch-icon.png?v=2">
+    <link rel="icon" href="https://i.postimg.cc/wjrJrQ0c/A1EAA0.png">
+    <link rel="apple-touch-icon" href="https://i.postimg.cc/wjrJrQ0c/A1EAA0.png">
+    <link rel="shortcut icon" href="https://i.postimg.cc/wjrJrQ0c/A1EAA0.png">
     
     <link rel="manifest" href="manifest.json">
     
@@ -39,7 +38,7 @@
     <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css'>
     <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/uicons-bold-rounded/css/uicons-bold-rounded.css'>
     <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/uicons-brands/css/uicons-brands.css'>
-    <link rel="stylesheet" href="style.css?v=cafe-feed-index-tabs-1">
+    <link rel="stylesheet" href="style.css?v=native-browser-zoom">
 
     <!-- 외부 리소스 렌더링 사전 연결 -->
     <link rel="preconnect" href="https://i.postimg.cc">
@@ -402,18 +401,6 @@
                             <button type="submit" class="bg-[#5D4037] text-white rounded-lg p-2 font-bold">저장</button>
                             <p role="status" class="text-sm"></p>
                         </form>
-                        <section id="seasonalPreview" class="seasonal-preview" hidden>
-                            <h4 class="text-base font-bold mb-2">효과 미리보기</h4>
-                            <p class="text-sm mb-3">저장한 이미지로 날짜별 배경 효과를 미리 봅니다. 관리 창을 닫으면 화면에서 확인할 수 있어요.</p>
-                            <div>
-                                <button type="button" data-preview-date="12-19">12/16~19 시크킹</button>
-                                <button type="button" data-preview-date="12-24">12/24 크리스마스이브</button>
-                                <button type="button" data-preview-date="12-25">12/25 크리스마스</button>
-                                <button type="button" data-preview-date="12-31">12/31 연말 막차</button>
-                                <button type="button" data-preview-date="01-01">1/1 새해 첫날</button>
-                                <button type="button" data-preview-stop>미리보기 종료</button>
-                            </div>
-                        </section>
                     </div>
                     <div id="manageTabPanel_memberPage" class="hidden">
                         <div class="admin-panel-heading"><small>MEMBER PAGE</small><h3>개인 페이지 꾸미기</h3><p>대표 이미지, 메뉴와 홈에 표시할 요소를 설정합니다.</p></div>
@@ -928,7 +915,18 @@
     </div>
 
     <div id="seasonalHorizon" class="seasonal-horizon" aria-hidden="true"></div>
-    <script type="module" src="script.js?v=cafe-feed-index-tabs-1"></script>
+    <details id="seasonalPreview" class="seasonal-preview" hidden>
+        <summary>효과 미리보기</summary>
+        <div>
+            <button type="button" data-preview-date="12-19">12/16~19 시크킹</button>
+            <button type="button" data-preview-date="12-24">12/24 크리스마스이브</button>
+            <button type="button" data-preview-date="12-25">12/25 크리스마스</button>
+            <button type="button" data-preview-date="12-31">12/31 연말 막차</button>
+            <button type="button" data-preview-date="01-01">1/1 새해 첫날</button>
+            <button type="button" data-preview-stop>미리보기 종료</button>
+        </div>
+    </details>
+    <script type="module" src="script.js?v=partdivider-connection-feedback"></script>
 
 </body>
 </html>

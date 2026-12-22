@@ -3,7 +3,7 @@ import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDo
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { getDatabase, ref, set, get, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { renderCafeFeed } from "./modules/cafe-feed.js?v=cafe-feed-index-tabs-1";
+import { renderCafeFeed } from "./modules/cafe-feed.js?v=17";
 
 // =========================================================================
 // SOOP 확장프로그램 로그인 연동
@@ -791,22 +791,6 @@ window.removeRollingImage = function() {
 };
 
 // =========================================================================
-// PC 해상도 자동 스케일링 (2560px 기준)
-// =========================================================================
-function adjustDesktopScale() {
-    const currentWidth = window.innerWidth;
-    
-    if (!computeIsMobile()) {
-        const designWidth = 2560; 
-        let scaleRatio = currentWidth / designWidth;
-        scaleRatio = Math.min(scaleRatio, 1);
-        document.body.style.zoom = scaleRatio;
-    } else {
-        document.body.style.zoom = 1;
-    }
-}
-
-// =========================================================================
 // 공통 헬퍼 함수
 // =========================================================================
 function getTodayYYYYMMDD() {
@@ -915,8 +899,9 @@ seasonalPreview.addEventListener('click', event => {
         return;
     }
     seasonalPreviewActive = preview;
+    seasonalPreview.open = false;
+    seasonalPreview.querySelector('summary').focus();
     playSeasonalHorizon(scene);
-    showToast(preview ? '효과 미리보기 중입니다. 관리 창을 닫으면 볼 수 있어요.' : '미리보기를 종료했습니다.');
 });
 updateSeasonalHorizon();
 window.addEventListener('pageshow', updateSeasonalHorizon);
@@ -1893,7 +1878,6 @@ function setActiveSongs(member = songbookMember) {
 }
 
 function handleViewportChange() {
-    adjustDesktopScale(); 
     
     const wasMobile = isMobile;
     isMobile = computeIsMobile();
@@ -2839,6 +2823,7 @@ function refreshAuthUI() {
 onAuthStateChanged(auth, async (user) => {
     seasonalPreview.hidden = !canPreviewSeasonalEffects(user);
     if (seasonalPreview.hidden) {
+        seasonalPreview.open = false;
         if (seasonalPreviewActive) {
             seasonalPreviewActive = false;
             playSeasonalHorizon(scheduledSeasonalScene);
@@ -4990,6 +4975,20 @@ function partDividerRoomsListRef() {
     return ref(partDividerDb, 'syncroom/rooms');
 }
 
+async function partDividerReadSnapshot(reference) {
+    let timeout;
+    try {
+        return await Promise.race([
+            get(reference),
+            new Promise((_, reject) => {
+                timeout = setTimeout(() => reject(new Error('Realtime Database response timed out')), 12000);
+            })
+        ]);
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
 function partDividerBeforeUnloadHandler(e) {
     // 기능 제거 (새로고침 시 아무 경고 없이 정상 작동)
 }
@@ -5119,7 +5118,7 @@ window.partDividerRenderRoomList = async function() {
     await ensureMemberLoginImgMap();
     
     try {
-        const snapshot = await get(partDividerRoomsListRef());
+        const snapshot = await partDividerReadSnapshot(partDividerRoomsListRef());
         if (!snapshot.exists()) {
             container.innerHTML = `<div class="text-center text-[13px] text-gray-400 font-bold py-8 bg-white border border-[#E4D9FA] rounded-xl shadow-sm">개설된 방이 없습니다.</div>`;
             return;
@@ -5242,9 +5241,15 @@ async function partDividerCreateNewRoom() {
 
     if (partDividerCreatingRoom) return;
     partDividerCreatingRoom = true;
+    const createButton = document.querySelector(".partdiv-btn-create");
+    const originalLabel = createButton?.innerHTML;
+    if (createButton) {
+        createButton.disabled = true;
+        createButton.textContent = "방 생성 중...";
+    }
     try {
         // 방 4개 제한 체크 - 생성 전에 현재 활성화된 방 개수를 먼저 확인
-        const roomsSnapshot = await get(partDividerRoomsListRef());
+        const roomsSnapshot = await partDividerReadSnapshot(partDividerRoomsListRef());
         const activeRoomCount = roomsSnapshot.exists() ? Object.keys(roomsSnapshot.val()).length : 0;
         if (activeRoomCount >= PARTDIVIDER_MAX_ROOMS) {
             alert(`동시에 열 수 있는 방은 최대 ${PARTDIVIDER_MAX_ROOMS}개예요. 다른 방이 종료된 후 다시 시도해주세요.`);
@@ -5255,16 +5260,6 @@ async function partDividerCreateNewRoom() {
         await partDividerDisarmOnDisconnect();
 
         const code = generatePartDividerRoomCode();
-        partDividerRoomCode = code;
-        partDividerJoinedRoomCode = code;
-        partDividerIsAdmin = true;
-        partDividerView = 'room';
-        partDividerSetRoomUrlParam(code);
-        partDividerLastResultHtml = '';
-        partDividerCurrentSongTitle = '';
-        partDividerCurrentLines = null;
-        partDividerMemberChipList = [];
-
         // ⭐ 방 생성 즉시 초기 상태를 저장하여 시청자들이 에러 없이 바로 입장할 수 있게 함
         // 개설한 관리자의 이름과 프사 정보도 함께 저장합니다.
         // 개설한 관리자의 이름과 프사 정보 셋팅 (로그인 정보나 기본 멤버 데이터에서 끌어옴)
@@ -5282,6 +5277,16 @@ async function partDividerCreateNewRoom() {
             createdAt: Date.now()
         });
 
+        partDividerRoomCode = code;
+        partDividerJoinedRoomCode = code;
+        partDividerIsAdmin = true;
+        partDividerView = 'room';
+        partDividerSetRoomUrlParam(code);
+        partDividerLastResultHtml = '';
+        partDividerCurrentSongTitle = '';
+        partDividerCurrentLines = null;
+        partDividerMemberChipList = [];
+
         renderPartDividerPage();
         showToast('새 방이 생성되었어요! [초대 링크 복사]로 시청자를 자동 입장시켜보세요.');
 
@@ -5292,6 +5297,10 @@ async function partDividerCreateNewRoom() {
         alert('방 생성 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.');
     } finally {
         partDividerCreatingRoom = false;
+        if (createButton) {
+            createButton.disabled = false;
+            createButton.innerHTML = originalLabel;
+        }
     }
 }
 
@@ -5301,7 +5310,7 @@ async function partDividerEnterAsAdmin(code) {
     // Firebase set()이 해당 경로를 새로 만들어버려 "만든 적 없는 관리자의 방"이 생겨버린다.
     // 그래서 관리자 모드로 진입하기 전에 방이 실제로 있는지 반드시 먼저 확인한다.
     try {
-        const snapshot = await get(partDividerRoomRef(code));
+        const snapshot = await partDividerReadSnapshot(partDividerRoomRef(code));
         if (!snapshot.exists()) {
             alert('존재하지 않는 방 코드예요. 코드를 다시 확인해주세요.');
             return;
@@ -5390,7 +5399,7 @@ async function partDividerEnterRoom(isAdmin) {
     if (joinBtn) { joinBtn.disabled = true; joinBtn.innerHTML = '<i class="fi fi-rr-spinner"></i> 확인중...'; }
 
     try {
-        const snapshot = await get(partDividerRoomRef(code));
+        const snapshot = await partDividerReadSnapshot(partDividerRoomRef(code));
         if (!snapshot.exists()) {
             alert('존재하지 않는 방 코드예요. 코드를 다시 확인해주세요.');
             return;
@@ -6641,7 +6650,7 @@ async function partDividerHandleUrlAutoJoin() {
     if (!code) return false;
 
     try {
-        const snapshot = await get(partDividerRoomRef(code));
+        const snapshot = await partDividerReadSnapshot(partDividerRoomRef(code));
         if (!snapshot.exists()) {
             // 방이 그사이에 삭제되었거나 없으면 저장된 기록도 삭제하고 로비에 머뭄
             try { localStorage.removeItem('partDividerActiveRoom'); } catch (e) {}
@@ -14724,7 +14733,6 @@ function hidePageLoadingScreen() {
 }
 
 async function initApp() {
-    adjustDesktopScale(); 
 
     // 이전 Firestore 관리자 토큰은 더 이상 인증에 사용하지 않습니다.
     sessionStorage.removeItem('activeAdminSession');
