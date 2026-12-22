@@ -28,7 +28,10 @@ function normalizeColor(value) {
     const first = colorContext.fillStyle;
     colorContext.fillStyle = '#fefdfc';
     colorContext.fillStyle = value;
-    return first === colorContext.fillStyle ? first.toLowerCase() : '';
+    if (first !== colorContext.fillStyle) return '';
+    const normalized = first.toLowerCase();
+    if (normalized === 'transparent' || /^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(normalized) || /^#[0-9a-f]{6}00$/.test(normalized)) return '';
+    return normalized;
 }
 
 export function stripPartDividerFootnotes(text) {

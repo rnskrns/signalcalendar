@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebas
 import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDoc, doc, updateDoc, query, where, getDoc, setDoc, increment, orderBy, limit, startAfter, onSnapshot } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { parsePartDividerClipboard, stripPartDividerFootnotes, partDividerClipboardText, partDividerColorRules, partDividerColorParts } from "./modules/part-divider-color.js?v=2";
+import { parsePartDividerClipboard, stripPartDividerFootnotes, partDividerClipboardText, partDividerColorRules, partDividerColorParts } from "./modules/part-divider-color.js?v=3";
 import { renderCafeFeed } from "./modules/cafe-feed.js?v=cafe-feed-index-tabs-1";
 
 // =========================================================================
