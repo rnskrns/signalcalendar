@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebas
 import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDoc, doc, updateDoc, query, where, getDoc, setDoc, increment, orderBy, limit, startAfter, onSnapshot } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { loadScript } from "./modules/vendor-loader.js";
-import { parsePartDividerClipboard, stripPartDividerFootnotes, partDividerClipboardText, partDividerColorRules, partDividerColorParts } from "./modules/part-divider-color.js?v=1";
+import { parsePartDividerClipboard, stripPartDividerFootnotes, partDividerClipboardText, partDividerColorRules, partDividerColorParts } from "./modules/part-divider-color.js?v=2";
 import { renderCafeFeed } from "./modules/cafe-feed.js?v=cafe-feed-index-tabs-1";
 
 // =========================================================================
@@ -5654,6 +5654,7 @@ function getPartDividerAdminPanelHtml() {
             </div>
             <label class="partdiv-label">원본 가사</label>
             <textarea id="partDividerLyricsTextarea" class="partdiv-textarea" rows="10" placeholder="가사를 직접 입력하거나 붙여넣으세요. 노래를 검색해 저장된 가사를 불러올 수도 있어요."></textarea>
+            <div id="partDividerColoredLyrics" class="partdiv-textarea" role="textbox" tabindex="0" aria-label="색상 가사 붙여넣기" style="white-space:pre-wrap; overflow-wrap:anywhere; min-height:180px" contenteditable="true" data-placeholder="색상이 있는 가사를 여기에 붙여넣으세요"></div>
         </div>
 
         <div class="partdiv-lobby-btn-row">
@@ -6573,7 +6574,14 @@ function partDividerInitializeColorInput() {
     const mode = document.getElementById('partDividerColorDistributionMode');
     if (!textarea || !rulesBox || !mode) return;
     const colorFields = document.getElementById('partDividerColorFields');
-    const refreshMode = () => { colorFields.hidden = mode.value === 'paragraph'; };
+    const coloredLyrics = document.getElementById('partDividerColoredLyrics');
+    const refreshMode = () => {
+        const paragraphMode = mode.value === 'paragraph';
+        colorFields.hidden = paragraphMode;
+        textarea.hidden = !paragraphMode;
+        coloredLyrics.hidden = paragraphMode;
+        if (!paragraphMode && !coloredLyrics.textContent.trim() && textarea.value) coloredLyrics.textContent = textarea.value;
+    };
     mode.addEventListener('change', refreshMode);
     refreshMode();
     textarea.colorSource = null;
@@ -6616,18 +6624,42 @@ function partDividerInitializeColorInput() {
         textarea.colorSource = null;
         document.getElementById('partDividerColorStatus').textContent = '색상 규칙을 다시 붙여넣으세요.';
     });
-    textarea.addEventListener('paste', event => {
+    const pasteLyrics = event => {
         const html = event.clipboardData.getData('text/html');
         const plain = stripPartDividerFootnotes(event.clipboardData.getData('text/plain'));
         event.preventDefault();
-        if (html && mode.value !== 'paragraph') {
+        if (mode.value !== 'paragraph') {
+            if (!html) {
+                textarea.colorSource = null;
+                textarea.colorLines = null;
+                textarea.value = plain;
+                coloredLyrics.textContent = plain;
+                document.getElementById('partDividerColorStatus').textContent = '클립보드에 색상 HTML이 없습니다. 원본 페이지에서 색상 가사를 다시 복사해주세요.';
+                return;
+            }
             textarea.colorLines = parsePartDividerClipboard(html, plain);
             textarea.value = partDividerClipboardText(textarea.colorLines);
+            coloredLyrics.replaceChildren();
+            for (const [index, line] of textarea.colorLines.entries()) {
+                if (index) coloredLyrics.append(document.createElement('br'));
+                for (const run of line) {
+                    const span = document.createElement('span');
+                    span.textContent = run.text;
+                    if (run.color) span.style.color = run.color;
+                    coloredLyrics.append(span);
+                }
+            }
             refresh();
         } else {
             textarea.setRangeText(plain, textarea.selectionStart, textarea.selectionEnd, 'end');
             textarea.dispatchEvent(new Event('input'));
         }
+    };
+    textarea.addEventListener('paste', pasteLyrics);
+    coloredLyrics.addEventListener('paste', pasteLyrics);
+    coloredLyrics.addEventListener('input', () => {
+        textarea.value = coloredLyrics.innerText;
+        textarea.dispatchEvent(new Event('input'));
     });
     textarea.addEventListener('input', () => {
         textarea.colorSource = null;
@@ -6659,6 +6691,21 @@ function partDividerRestoreColorSource(textarea, data) {
             if (rule.color) span.style.color = rule.color;
             rulesBox.append(span, document.createTextNode(' '));
         }
+    }
+    const coloredLyrics = document.getElementById('partDividerColoredLyrics');
+    if (coloredLyrics) {
+        coloredLyrics.replaceChildren();
+        if (valid) {
+            const colors = new Map(source.rules.map(rule => [rule.name, rule.color]));
+            for (const [index, part] of source.parts.entries()) {
+                if (index) coloredLyrics.append(document.createElement('br'));
+                const span = document.createElement('span');
+                span.textContent = part.text;
+                const color = colors.get(part.name);
+                if (color) span.style.color = color;
+                coloredLyrics.append(span);
+            }
+        } else coloredLyrics.textContent = textarea.value;
     }
     if (status) status.textContent = valid ? source.parts.length + '개 저장된 원곡 파트' : '';
 }
@@ -6722,7 +6769,7 @@ function partDividerDistribute() {
     const colorMode = colorDistributionMode !== 'paragraph';
     const colorSource = lyricsArea?.colorSource;
     if (colorMode && (!colorSource || colorSource.lyrics !== lyrics)) {
-        showToast('색상 규칙과 가사를 다시 붙여넣거나 일반 분배로 변경해주세요.');
+        showToast(document.getElementById('partDividerColorStatus')?.textContent || '색상 규칙과 가사를 다시 붙여넣으세요.');
         return false;
     }
     const paragraphs = colorMode ? [] : lyrics.split(/\n\s*\n/);

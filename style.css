@@ -5521,3 +5521,8 @@ html.dark-mode #partDividerColorRules { color-scheme: dark; }
     content: attr(data-placeholder);
     color: #9283a8;
 }
+
+#partDividerColoredLyrics { color-scheme: light; overflow: auto; max-height: 420px; }
+html.dark-mode #partDividerColoredLyrics { color-scheme: dark; }
+#partDividerColoredLyrics:empty::before { content: attr(data-placeholder); color: #9283a8; }
+#partDividerColoredLyrics[hidden], #partDividerLyricsTextarea[hidden], #partDividerColorFields[hidden] { display: none !important; }
