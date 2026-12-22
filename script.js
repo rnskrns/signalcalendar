@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebas
 import { getFirestore, collection, addDoc, getDocs, getCountFromServer, deleteDoc, doc, updateDoc, query, where, getDoc, setDoc, increment, orderBy, limit, startAfter, onSnapshot } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
 import { getAuth, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 import { loadScript } from "./modules/vendor-loader.js";
+import { parsePartDividerClipboard, stripPartDividerFootnotes, partDividerClipboardText, partDividerColorRules, partDividerColorParts } from "./modules/part-divider-color.js?v=1";
 import { renderCafeFeed } from "./modules/cafe-feed.js?v=cafe-feed-index-tabs-1";
 
 // =========================================================================
@@ -5100,6 +5101,7 @@ function renderPartDividerPage() {
 
     if (partDividerView === 'room') {
         partDividerInitSongLibrary();
+        if (partDividerIsAdmin) partDividerInitializeColorInput();
         if (!partDividerIsAdmin) {
             partDividerRenderViewerMemberChips(); 
         }
@@ -5638,6 +5640,18 @@ function getPartDividerAdminPanelHtml() {
         </div>
 
         <div class="partdiv-panel-block">
+            <label class="partdiv-label" for="partDividerColorDistributionMode">파트 분배 방식</label>
+            <select id="partDividerColorDistributionMode" class="partdiv-input">
+                <option value="paragraph">기존 문단 분배 (2문단씩)</option>
+                <option value="balanced" selected>가사량 균등 분배</option>
+                <option value="original">원곡 멤버 기준</option>
+                <option value="sequential">순서 반복 분배</option>
+            </select>
+            <div id="partDividerColorFields">
+            <div id="partDividerColorRules" class="partdiv-input" contenteditable="true" role="textbox" aria-label="원곡 멤버 색상 규칙" data-placeholder="원곡 멤버 색상표를 여기에 붙여넣으세요"></div>
+            <span class="partdiv-label-sub">나무위키의 멤버 색상표를 위에 붙여넣고 색상 있는 가사를 아래에 붙여넣으세요. 선택한 방식에 따라 원곡 파트를 배정합니다.</span>
+            <p id="partDividerColorStatus" class="partdiv-label-sub" aria-live="polite"></p>
+            </div>
             <label class="partdiv-label">원본 가사</label>
             <textarea id="partDividerLyricsTextarea" class="partdiv-textarea" rows="10" placeholder="가사를 직접 입력하거나 붙여넣으세요. 노래를 검색해 저장된 가사를 불러올 수도 있어요."></textarea>
         </div>
@@ -5674,7 +5688,8 @@ function partDividerLoadSongLibrary() {
                         key: childSnap.key,
                         artist: data.artist || '',
                         title: data.title || '',
-                        lyrics: data.lyrics || ''
+                        lyrics: data.lyrics || '',
+                        colorSource: data.colorSource || null
                     });
                 });
             }
@@ -5859,6 +5874,7 @@ function partDividerSelectSongFromLibrary(key) {
     if (artistInput) artistInput.value = song.artist;
     if (titleInput) titleInput.value = song.title;
     if (lyricsArea) lyricsArea.value = song.lyrics;
+    partDividerRestoreColorSource(lyricsArea, song);
     if (notFoundBox) notFoundBox.style.display = 'none';
 
     partDividerCloseSongLibraryPopup();
@@ -5888,6 +5904,8 @@ async function partDividerSaveEditedSong(oldKey, itemEl) {
     }
 
     const newKey = partDividerLyricsKey(artist, title);
+    const previousSong = (partDividerSongLibrary || []).find(song => song.key === oldKey);
+    const colorSource = previousSong?.lyrics === lyrics ? previousSong.colorSource || null : null;
     const saveBtn = itemEl.querySelector('[data-action="save-edit"]');
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '저장중...'; }
 
@@ -5896,12 +5914,12 @@ async function partDividerSaveEditedSong(oldKey, itemEl) {
             await remove(ref(partDividerDb, `syncroom/lyrics/${oldKey}`));
         }
         await set(ref(partDividerDb, `syncroom/lyrics/${newKey}`), {
-            artist, title, lyrics, updatedAt: Date.now()
+            artist, title, lyrics, colorSource, updatedAt: Date.now()
         });
 
         if (partDividerSongLibrary) {
             partDividerSongLibrary = partDividerSongLibrary.filter(s => s.key !== oldKey);
-            partDividerSongLibrary.push({ key: newKey, artist, title, lyrics });
+            partDividerSongLibrary.push({ key: newKey, artist, title, lyrics, colorSource });
             partDividerSongLibrary.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ko'));
         }
 
@@ -6110,12 +6128,14 @@ async function partDividerLoadLyricsFromDb() {
 
         if (!snapshot.exists()) {
             if (lyricsArea) lyricsArea.value = '';
+            partDividerRestoreColorSource(lyricsArea, null);
             if (notFoundBox) notFoundBox.style.display = 'flex';
             return;
         }
 
         const data = snapshot.val();
         if (lyricsArea) lyricsArea.value = (data && data.lyrics) || '';
+        partDividerRestoreColorSource(lyricsArea, data);
         showToast(`"${artist} - ${title}" 가사를 불러왔어요.`);
     } catch (err) {
         console.error(err);
@@ -6547,6 +6567,137 @@ window.partDividerChangeLineToAll = function(lineIdx) {
     }
 };
 
+function partDividerInitializeColorInput() {
+    const textarea = document.getElementById('partDividerLyricsTextarea');
+    const rulesBox = document.getElementById('partDividerColorRules');
+    const mode = document.getElementById('partDividerColorDistributionMode');
+    if (!textarea || !rulesBox || !mode) return;
+    const colorFields = document.getElementById('partDividerColorFields');
+    const refreshMode = () => { colorFields.hidden = mode.value === 'paragraph'; };
+    mode.addEventListener('change', refreshMode);
+    refreshMode();
+    textarea.colorSource = null;
+    textarea.colorRules = [];
+    textarea.colorLines = null;
+    const refresh = () => {
+        const status = document.getElementById('partDividerColorStatus');
+        try {
+            if (!textarea.colorLines || !textarea.colorRules.length) throw new Error('색상 규칙과 가사를 붙여넣으세요.');
+            const parts = partDividerColorParts(textarea.colorLines, textarea.colorRules);
+            if (!parts.length) throw new Error('가사를 붙여넣으세요.');
+            textarea.colorSource = { rules: textarea.colorRules, parts, lyrics: textarea.value };
+            status.textContent = parts.length + '개 원곡 파트 인식 완료';
+        } catch (error) {
+            textarea.colorSource = null;
+            status.textContent = error.message;
+        }
+    };
+    rulesBox.addEventListener('paste', event => {
+        event.preventDefault();
+        const lines = parsePartDividerClipboard(event.clipboardData.getData('text/html'), event.clipboardData.getData('text/plain'));
+        rulesBox.replaceChildren();
+        for (const run of lines.flat()) {
+            const span = document.createElement('span');
+            span.textContent = run.text;
+            if (run.color) span.style.color = run.color;
+            rulesBox.append(span, document.createTextNode(' '));
+        }
+        textarea.colorRules = [];
+        try {
+            textarea.colorRules = partDividerColorRules(lines);
+            refresh();
+        } catch (error) {
+            textarea.colorSource = null;
+            document.getElementById('partDividerColorStatus').textContent = error.message;
+        }
+    });
+    rulesBox.addEventListener('input', () => {
+        textarea.colorRules = [];
+        textarea.colorSource = null;
+        document.getElementById('partDividerColorStatus').textContent = '색상 규칙을 다시 붙여넣으세요.';
+    });
+    textarea.addEventListener('paste', event => {
+        const html = event.clipboardData.getData('text/html');
+        const plain = stripPartDividerFootnotes(event.clipboardData.getData('text/plain'));
+        event.preventDefault();
+        if (html && mode.value !== 'paragraph') {
+            textarea.colorLines = parsePartDividerClipboard(html, plain);
+            textarea.value = partDividerClipboardText(textarea.colorLines);
+            refresh();
+        } else {
+            textarea.setRangeText(plain, textarea.selectionStart, textarea.selectionEnd, 'end');
+            textarea.dispatchEvent(new Event('input'));
+        }
+    });
+    textarea.addEventListener('input', () => {
+        textarea.colorSource = null;
+        textarea.colorLines = null;
+        document.getElementById('partDividerColorStatus').textContent = mode.value !== 'paragraph' ? '색상 가사를 다시 붙여넣거나 일반 분배를 선택하세요.' : '';
+    });
+}
+
+function partDividerRestoreColorSource(textarea, data) {
+    if (!textarea) return;
+    const source = data?.colorSource;
+    const valid = source && source.lyrics === textarea.value && Array.isArray(source.rules) && Array.isArray(source.parts);
+    textarea.colorSource = valid ? source : null;
+    textarea.colorRules = valid ? source.rules : [];
+    textarea.colorLines = null;
+    const mode = document.getElementById('partDividerColorDistributionMode');
+    const rulesBox = document.getElementById('partDividerColorRules');
+    const status = document.getElementById('partDividerColorStatus');
+    if (mode) {
+        if (!valid) mode.value = 'paragraph';
+        else if (mode.value === 'paragraph') mode.value = 'balanced';
+        mode.dispatchEvent(new Event('change'));
+    }
+    if (rulesBox) {
+        rulesBox.replaceChildren();
+        for (const rule of textarea.colorRules) {
+            const span = document.createElement('span');
+            span.textContent = rule.name;
+            if (rule.color) span.style.color = rule.color;
+            rulesBox.append(span, document.createTextNode(' '));
+        }
+    }
+    if (status) status.textContent = valid ? source.parts.length + '개 저장된 원곡 파트' : '';
+}
+
+function partDividerBuildColorDistribution(source, members, mode = 'balanced') {
+    const soloParts = source.parts.map((part, index) => ({ part, index }))
+        .filter(({ part }) => part.name.toUpperCase() !== 'ALL');
+    const assignmentByIndex = new Map();
+    if (mode === 'original') {
+        const assignments = new Map();
+        let next = 0;
+        for (const rule of source.rules) {
+            if (rule.name.toUpperCase() === 'ALL') continue;
+            const matchingMember = members.find(member => member.name === rule.name);
+            assignments.set(rule.name, matchingMember || members[next % members.length]);
+            next++;
+        }
+        for (const { part, index } of soloParts) assignmentByIndex.set(index, assignments.get(part.name));
+    } else if (mode === 'sequential') {
+        soloParts.forEach(({ index }, order) => assignmentByIndex.set(index, members[order % members.length]));
+    } else {
+        const loads = members.map(() => 0);
+        const byLength = soloParts.map(({ part, index }) => ({
+            index,
+            length: Array.from(part.text.replace(/\s/g, '')).length
+        })).sort((a, b) => b.length - a.length || a.index - b.index);
+        for (const { index, length } of byLength) {
+            const memberIndex = loads.indexOf(Math.min(...loads));
+            assignmentByIndex.set(index, members[memberIndex]);
+            loads[memberIndex] += length;
+        }
+    }
+    return source.parts.map((part, index) => {
+        if (part.name.toUpperCase() === 'ALL') return { member: 'ALL', text: part.text, picUrl: null, color: '#22c55e' };
+        const chip = assignmentByIndex.get(index);
+        return { member: chip.name, text: part.text, picUrl: chip.picUrl || null, color: partDividerSafeColor(chip.color) };
+    });
+}
+
 function partDividerDistribute() {
     // ⭐ 추가: 색상 선택기를 열어둔 채로 바로 분배 버튼을 눌렀을 때, 
     // 변경된 색상이 누락되는 것을 방지하기 위해 분배 직전에 강제 동기화
@@ -6567,13 +6718,20 @@ function partDividerDistribute() {
     }
 
     // 연속된 빈 줄을 기준으로 가사를 문단 단위로 분리
-    const paragraphs = lyrics.split(/\n\s*\n/);
-    const resultParagraphs = [];
+    const colorDistributionMode = document.getElementById('partDividerColorDistributionMode')?.value || 'balanced';
+    const colorMode = colorDistributionMode !== 'paragraph';
+    const colorSource = lyricsArea?.colorSource;
+    if (colorMode && (!colorSource || colorSource.lyrics !== lyrics)) {
+        showToast('색상 규칙과 가사를 다시 붙여넣거나 일반 분배로 변경해주세요.');
+        return false;
+    }
+    const paragraphs = colorMode ? [] : lyrics.split(/\n\s*\n/);
+    const resultParagraphs = colorMode ? partDividerBuildColorDistribution(colorSource, partDividerMemberChipList, colorDistributionMode) : [];
     let memberIdx = 0;
     paragraphs.forEach(paragraph => {
         const text = paragraph.trim();
         if (!text) return; // 빈 문단은 건너뜀
-        const chip = partDividerMemberChipList[memberIdx % partDividerMemberChipList.length];
+        const chip = partDividerMemberChipList[Math.floor(memberIdx / 2) % partDividerMemberChipList.length];
         memberIdx++;
         resultParagraphs.push({ member: chip.name, text, picUrl: chip.picUrl || null, color: partDividerSafeColor(chip.color) });
     });
@@ -6630,10 +6788,12 @@ async function partDividerSyncToFirebase() {
         if (songArtist && songTitle && lyricsArea) {
             try {
                 const key = partDividerLyricsKey(songArtist, songTitle);
+                const colorSource = lyricsArea.colorSource?.lyrics === lyricsArea.value ? lyricsArea.colorSource : null;
                 await set(ref(partDividerDb, `syncroom/lyrics/${key}`), {
                     artist: songArtist,
                     title: songTitle,
                     lyrics: lyricsArea.value,
+                    colorSource,
                     updatedAt: Date.now()
                 });
 
@@ -6644,8 +6804,9 @@ async function partDividerSyncToFirebase() {
                         existing.artist = songArtist;
                         existing.title = songTitle;
                         existing.lyrics = lyricsArea.value;
+                        existing.colorSource = colorSource;
                     } else {
-                        partDividerSongLibrary.push({ key, artist: songArtist, title: songTitle, lyrics: lyricsArea.value });
+                        partDividerSongLibrary.push({ key, artist: songArtist, title: songTitle, lyrics: lyricsArea.value, colorSource });
                         partDividerSongLibrary.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'ko'));
                     }
                     partDividerFilterSongLibrary();

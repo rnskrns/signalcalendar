@@ -5508,3 +5508,16 @@ html.dark-mode .seasonal-preview { color: #f4ebee; background: #272127; border-c
 @media (prefers-reduced-motion: reduce) {
     .seasonal-horizon:is([data-scene="christmas"], [data-scene="year-end"], [data-scene="new-year"]) { display: none; }
 }
+
+
+#partDividerColorRules {
+    min-height: 44px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color-scheme: light;
+}
+html.dark-mode #partDividerColorRules { color-scheme: dark; }
+#partDividerColorRules:empty::before {
+    content: attr(data-placeholder);
+    color: #9283a8;
+}
