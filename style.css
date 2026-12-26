@@ -5526,3 +5526,51 @@ html.dark-mode #partDividerColorRules { color-scheme: dark; }
 html.dark-mode #partDividerColoredLyrics { color-scheme: dark; }
 #partDividerColoredLyrics:empty::before { content: attr(data-placeholder); color: #9283a8; }
 #partDividerColoredLyrics[hidden], #partDividerLyricsTextarea[hidden], #partDividerColorFields[hidden] { display: none !important; }
+
+/* 시네티 목록의 가로형 카드 */
+.cineti-card {
+    display: grid;
+    grid-template-columns: 46% minmax(0, 1fr);
+}
+.cineti-card .cineti-card-image {
+    aspect-ratio: auto;
+    min-height: 0;
+    background: #ebe9ef;
+}
+html.dark-mode .cineti-card .cineti-card-image {
+    background: #171419;
+}
+.cineti-card .cineti-card-image > img {
+    position: absolute;
+    inset: 0;
+    object-fit: contain;
+    object-position: center !important;
+}
+.cineti-card .cineti-card-body {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.cineti-card .cineti-title-row {
+    flex-direction: column-reverse;
+    gap: 6px;
+}
+.cineti-card .cineti-title-row h3 {
+    font-size: 19px;
+}
+.cineti-card .cineti-dates {
+    margin: auto 0;
+    padding: 14px 0;
+    gap: 6px;
+}
+.cineti-card .cineti-dates > div {
+    grid-template-columns: 1fr;
+}
+.cineti-card .cineti-card-divider {
+    display: none;
+}
+.cineti-card .cineti-schedule-btn {
+    padding: 13px 4px;
+}
